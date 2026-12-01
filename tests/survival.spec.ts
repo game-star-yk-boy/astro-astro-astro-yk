@@ -470,6 +470,8 @@ for (const age of ['7-9', '10-12'] as const) {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Choose a south pole region' })).toBeVisible();
     await expect(page.locator('.survival-region-card')).toHaveCount(4);
+    const imageSources = await page.locator('.survival-region-card figure img').evaluateAll(images => images.map(image => (image as HTMLImageElement).src));
+    expect(new Set(imageSources).size).toBe(4);
 
     await page.getByRole('button', { name: 'All missions' }).click();
     await expect(page.locator('#survival-site')).toHaveCount(0);
@@ -489,7 +491,11 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(page.locator('.survival-light-note')).toContainText('Every region uses the same light pattern');
     for (const region of regions) {
       const card = page.getByRole('article', { name: region.name, exact: true });
-      await expect(card.getByText('Picture coming soon')).toBeVisible();
+      const image = card.locator('figure img');
+      await expect(image).toBeVisible();
+      await expect(image).toHaveAttribute('alt', /.+/);
+      await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+      await expect(card.locator('figcaption a')).toHaveAttribute('href', /^https:\/\/(data\.)?lroc\.im-ldi\.com\//);
       for (const id of region.factIds) {
         const fact = chapter5Facts[id];
         const displayed = card.locator(`[data-fact-id="${id}"]`);

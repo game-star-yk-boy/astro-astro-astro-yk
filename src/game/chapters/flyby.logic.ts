@@ -36,14 +36,25 @@ export type FlybyState = {
   orbitDirection: number;
   path: FlightPoint[];
   message: string;
+  crashCause: 'asteroid' | 'moon' | null;
 };
 
 export const FLIGHT_WORLD = {
   width: 1000,
   height: 600,
   earth: { x: 100, y: 55, radius: 64 },
-  moon: { x: 790, y: 330, radius: 22 },
+  moon: { x: 790, y: 330, radius: 30 },
 } as const;
+
+// Flight-map dimensions in SVG units; the world uses a different aspect ratio.
+export const FLYBY_VIEW = { width: 964, height: 92, moonRadius: 28, shipRadius: 3 } as const;
+const SCREEN_X_SCALE = FLYBY_VIEW.width / FLIGHT_WORLD.width;
+const SCREEN_Y_SCALE = FLYBY_VIEW.height / FLIGHT_WORLD.height;
+const MAX_SCREEN_SPEED = 115;
+
+export function flybyScreenSpeed(state: Pick<FlybyState, 'vx' | 'vy'>): number {
+  return Math.hypot(state.vx * SCREEN_X_SCALE, state.vy * SCREEN_Y_SCALE);
+}
 
 export const FLIGHT_ASTEROIDS = [
   { x: 340, y: 185, radius: 19 },
@@ -53,7 +64,7 @@ export const FLIGHT_ASTEROIDS = [
 ] as const;
 
 export const DEFAULT_FLIGHT_PLAN: FlightPlan = {
-  fuelLoad: 100,
+  fuelLoad: 30,
   energyStore: 100,
 };
 
@@ -79,6 +90,7 @@ export const initialFlybyState: FlybyState = {
   orbitAngle: null,
   orbitDirection: 0,
   path: [],
+  crashCause: null,
   message: 'Mission Control is ready. Plan your fuel and power, then fly the uncrewed survey rocket with the arrow keys.',
 };
 
@@ -107,14 +119,14 @@ function isScienceAvailable(state: FlybyState, science: FlybyScience): boolean {
 
 export function launchFlyby(state: FlybyState): FlybyState {
   if (state.phase !== 'briefing') return state;
-  return { ...state, phase: 'launching', message: 'Liftoff! Hold ↑ / W to climb. Left and right steer; ↓ / X fires the reverse thruster. There is no mission clock.' };
+  return { ...state, phase: 'launching', message: 'Liftoff! Turn with left and right. Hold up / W to fly forward or down / X to reverse. There is no mission clock.' };
 }
 
 export function configureFlyby(state: FlybyState, plan: FlightPlan): FlybyState {
   if (state.phase !== 'briefing') return state;
   return {
     ...state,
-    fuel: Math.max(0, Math.min(100, plan.fuelLoad)),
+    fuel: Math.max(0, Math.min(DEFAULT_FLIGHT_PLAN.fuelLoad, plan.fuelLoad)),
     battery: Math.max(0, Math.min(100, plan.energyStore)),
   };
 }
@@ -124,49 +136,28 @@ function stepFlybyFrame(state: FlybyState, controls: FlightControls, deltaSecond
   const dt = Math.max(0, Math.min(deltaSeconds, 1 / 60));
   if (dt === 0) return state;
 
-  let horizontal = Number(controls.right) - Number(controls.left);
-  let vertical = Number(controls.up) - Number(controls.down);
-  const thrust = Math.hypot(horizontal, vertical);
-  if (thrust > 1) {
-    horizontal /= thrust;
-    vertical /= thrust;
-  }
-  const fuelScale = state.fuel <= 0 ? 0 : 0.18 + state.fuel / 100 * 0.82;
-  const powerScale = state.battery <= 0 ? 0 : 1;
-  const acceleration = 36 * fuelScale * powerScale;
-  let ax = horizontal * acceleration;
-  let ay = vertical * acceleration;
-  const addGravity = (body: { x: number; y: number; radius: number }, strength: number, range: number, cap: number): void => {
-    const dx = body.x - state.x;
-    const dy = body.y - state.y;
-    const r2 = dx * dx + dy * dy;
-    const r = Math.sqrt(r2);
-    if (r === 0 || r >= range) return;
-    const gravity = r < body.radius
-      ? cap * r / body.radius
-      : Math.min(cap, strength / Math.max(r2, body.radius * body.radius));
-    ax += dx / r * gravity;
-    ay += dy / r * gravity;
-  };
-  addGravity(FLIGHT_WORLD.earth, 22000, 210, 4.5);
-  addGravity(FLIGHT_WORLD.moon, 7000, 250, 1.8);
-
-  let vx = state.vx + ax * dt;
-  let vy = state.vy + ay * dt;
-  const drag = Math.exp(-(thrust > 0 ? 0.06 : 1.35) * dt);
-  vx *= drag;
-  vy *= drag;
-  const speed = Math.hypot(vx, vy);
-  const maxSpeed = 18 + state.fuel * 0.72;
-  if (speed > maxSpeed) {
-    vx = vx / speed * maxSpeed;
-    vy = vy / speed * maxSpeed;
-  }
-  const x = Math.max(0, Math.min(FLIGHT_WORLD.width, state.x + vx * dt));
-  const y = Math.max(0, Math.min(FLIGHT_WORLD.height, state.y + vy * dt));
-  if (x === 0 || x === FLIGHT_WORLD.width) vx = 0;
-  if (y === 0 || y === FLIGHT_WORLD.height) vy = 0;
+  // The map is wider than it is tall. Compensate for that projection so
+  // forward thrust follows the direction of the nose on the screen.
+  const turn = Number(controls.left) - Number(controls.right);
+  const heading = Math.atan2(
+    Math.sin(state.heading + turn * 2.4 * dt),
+    Math.cos(state.heading + turn * 2.4 * dt),
+  );
+  const direction = Number(controls.up) - Number(controls.down);
+  const powered = state.fuel > 0 && state.battery > 0;
+  const targetSpeed = powered ? direction * MAX_SCREEN_SPEED : 0;
+  const targetVx = Math.cos(heading) * targetSpeed / SCREEN_X_SCALE;
+  const targetVy = Math.sin(heading) * targetSpeed / SCREEN_Y_SCALE;
+  // Smoothly approach the requested velocity, with assisted braking on release.
+  const response = 1 - Math.exp(-(direction === 0 || !powered ? 4.5 : 3.5) * dt);
+  let vx = state.vx + (targetVx - state.vx) * response;
+  let vy = state.vy + (targetVy - state.vy) * response;
+  let x = Math.max(0, Math.min(FLIGHT_WORLD.width, state.x + vx * dt));
+  let y = Math.max(0, Math.min(FLIGHT_WORLD.height, state.y + vy * dt));
+  if ((x === 0 && vx < 0) || (x === FLIGHT_WORLD.width && vx > 0)) vx = 0;
+  if ((y === 0 && vy < 0) || (y === FLIGHT_WORLD.height && vy > 0)) vy = 0;
   const phase = state.phase === 'launching' && y >= 150 ? 'cruise' : state.phase;
+  const speedFraction = Math.min(1, flybyScreenSpeed({ vx, vy }) / MAX_SCREEN_SPEED);
   const flightState = {
     ...state,
     phase,
@@ -174,42 +165,40 @@ function stepFlybyFrame(state: FlybyState, controls: FlightControls, deltaSecond
     y,
     vx,
     vy,
-    heading: Math.hypot(vx, vy) > 1 ? Math.atan2(vy, vx) : state.heading,
-    fuel: Math.max(0, state.fuel - dt * thrust * fuelScale * 1.1),
-    battery: Math.max(0, state.battery - dt * thrust * 0.5),
+    heading,
+    fuel: Math.max(0, state.fuel - dt * Math.abs(direction) * Number(powered) * (0.13 + 0.52 * speedFraction)),
+    battery: Math.max(0, state.battery - dt * Math.abs(direction) * Number(powered) * 0.2),
   };
   const moonRadius = moonDistance(flightState);
   let orbitProgress = state.orbitProgress;
   let orbitAngle = state.orbitAngle;
   let orbitDirection = state.orbitDirection;
-  // The camera compresses vertical distance, so a 140-unit circular orbit
-  // appears as a wide, shallow ellipse in the live flight view.
-  if (moonRadius >= 105 && moonRadius <= 175) {
+  // Count angular travel in a generous area around the Moon. A short detour
+  // pauses the count; reversing unwinds only the distance actually retraced.
+  if (moonRadius >= FLIGHT_WORLD.moon.radius + 10 && moonRadius <= 350) {
     const angle = Math.atan2(flightState.y - FLIGHT_WORLD.moon.y, flightState.x - FLIGHT_WORLD.moon.x);
-    if (orbitAngle !== null) {
+    if (orbitAngle !== null && orbitProgress < Math.PI * 2) {
       const delta = Math.atan2(Math.sin(angle - orbitAngle), Math.cos(angle - orbitAngle));
-      if (orbitDirection === 0 && Math.abs(delta) > 0.002) orbitDirection = Math.sign(delta);
-      if (Math.abs(delta) > 0.002 && Math.sign(delta) !== orbitDirection) {
-        orbitProgress = 0;
-        orbitDirection = Math.sign(delta);
-      } else if (Math.sign(delta) === orbitDirection) {
-        orbitProgress = Math.min(Math.PI * 2, orbitProgress + Math.abs(delta));
-      }
+      if (orbitDirection === 0 && Math.abs(delta) > 0.00001) orbitDirection = Math.sign(delta);
+      orbitProgress = Math.max(0, Math.min(Math.PI * 2, orbitProgress + delta * orbitDirection));
+      if (orbitProgress === 0) orbitDirection = 0;
     }
     orbitAngle = angle;
-  } else if (orbitProgress < Math.PI * 2) {
-    orbitProgress = 0;
+  } else {
+    // Do not credit an unobserved shortcut when the ship re-enters the area.
     orbitAngle = null;
-    orbitDirection = 0;
   }
   Object.assign(flightState, { orbitProgress, orbitAngle, orbitDirection });
-  const eligible = flightState.science.length === 4 && orbitProgress >= Math.PI * 2;
-  const returnedToEarth = flightState.phase === 'returning'
-    && distance(flightState, FLIGHT_WORLD.earth) < 55
-    && Math.hypot(vx, vy) < 22;
+  const eligible = orbitProgress >= Math.PI * 2;
+  const returnedToEarth = eligible
+    && distance(flightState, FLIGHT_WORLD.earth) <= FLIGHT_WORLD.earth.radius;
   // Collision radius follows the visible rock silhouette, with a small buffer for the ship hull.
   const asteroid = FLIGHT_ASTEROIDS.find((rock) => distance(flightState, rock) < rock.radius * 0.65 + 5);
-  const collision = moonDistance(flightState) < FLIGHT_WORLD.moon.radius || Boolean(asteroid);
+  const moonScreenDistance = Math.hypot(
+    (flightState.x - FLIGHT_WORLD.moon.x) * SCREEN_X_SCALE,
+    (flightState.y - FLIGHT_WORLD.moon.y) * SCREEN_Y_SCALE,
+  );
+  const collision = moonScreenDistance <= FLYBY_VIEW.moonRadius + FLYBY_VIEW.shipRadius || Boolean(asteroid);
   const path = flightState.path;
   const lastPoint = path[path.length - 1];
   const nextPath = !lastPoint || distance(lastPoint, flightState) >= 12
@@ -218,16 +207,17 @@ function stepFlybyFrame(state: FlybyState, controls: FlightControls, deltaSecond
 
   return {
     ...flightState,
+    crashCause: asteroid ? 'asteroid' : collision ? 'moon' : null,
     phase: collision ? 'crashed' : returnedToEarth ? 'complete' : eligible ? 'returning' : flightState.phase,
     path: nextPath,
     message: collision
-      ? asteroid ? 'Asteroid collision! Use the first-person camera and small thruster corrections to avoid space rocks.' : 'The spacecraft hit the Moon. Restart the flight and try a wider approach.'
+      ? asteroid ? 'Asteroid collision! Restart and steer around the space rocks.' : 'The spacecraft hit the Moon. Restart the flight and try a wider approach.'
       : returnedToEarth
-        ? 'Safe landing! The spacecraft is home with all four science records.'
+        ? 'You successfully completed the mission.'
         : flightState.science.length === 4 && !eligible
-          ? 'Science complete. Follow the gold orbit guide around the Moon once before returning.'
+          ? 'Science complete. Fly around the Moon once, then return to Earth.'
           : eligible
-          ? 'Moon orbit complete. Fly back toward Earth and slow down for a safe landing.'
+          ? 'Moon circuit complete! Fly back to Earth.'
           : state.message,
   };
 }
@@ -243,7 +233,7 @@ export function stepFlyby(state: FlybyState, controls: FlightControls, deltaSeco
 }
 
 export function collectFlybyScience(state: FlybyState, science: FlybyScience): FlybyState {
-  if (!['launching', 'cruise'].includes(state.phase) || state.science.includes(science)) return state;
+  if (!['launching', 'cruise', 'returning'].includes(state.phase) || state.science.includes(science)) return state;
   if (!isScienceAvailable(state, science)) {
     const hint = science === FLYBY_SCIENCE.gravity || science === FLYBY_SCIENCE.photos
       ? 'Fly closer to the Moon first.'
@@ -266,10 +256,8 @@ export function collectFlybyScience(state: FlybyState, science: FlybyScience): F
     doseMsv: state.doseMsv + (science === FLYBY_SCIENCE.radiation ? 1 : 0),
     message: result[science],
   };
-  return scienceList.length === 4
-    ? state.orbitProgress >= Math.PI * 2
-      ? { ...updated, phase: 'returning', message: 'Science complete. Fly back toward Earth for landing.' }
-      : { ...updated, message: 'Science complete. Follow the gold orbit guide around the Moon once before returning.' }
+  return scienceList.length === 4 && state.phase !== 'returning'
+    ? { ...updated, message: 'Science complete. Fly around the Moon once, then return to Earth.' }
     : updated;
 }
 

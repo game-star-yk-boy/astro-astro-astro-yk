@@ -1,3 +1,4 @@
+import { regionImages } from './survival/regionImages';
 import { describe, expect, it } from 'vitest';
 import { chapters } from './catalog';
 import { chapter5Facts } from '../../data/chapter5/facts';
@@ -517,5 +518,18 @@ describe('P16 data and balance', () => {
     let lazy = startStormAlert({ sun: 'quiet', cargo: 'shelter', region: 'haworth', seed: settings.stormChallengeSeed });
     while (!lazy.ended) lazy = advanceStormAlert(lazy, 0, 'rest');
     expect(lazy.ending).toContain('flew home');
+  });
+});
+
+
+describe('south pole region images', () => {
+  it('provides a distinct, attributed image for each selectable region', () => {
+    const pictures = regions.map(region => regionImages[region.id]);
+    expect(new Set(pictures.map(picture => picture.url)).size).toBe(regions.length);
+    for (const picture of pictures) {
+      expect(picture.alt).toBeTruthy();
+      expect(picture.caption).toBeTruthy();
+      expect(picture.source).toMatch(/^https:\/\/(data\.)?lroc\.im-ldi\.com\//);
+    }
   });
 });

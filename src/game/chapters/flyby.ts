@@ -1,8 +1,10 @@
-import { ChapterScene } from './ChapterScene';
+﻿import { ChapterScene } from './ChapterScene';
 import { chapters } from './catalog';
 import {
   FLIGHT_ASTEROIDS,
   FLIGHT_WORLD,
+  FLYBY_VIEW,
+  flybyScreenSpeed,
   FLYBY_SCIENCE,
   FLYBY_SCIENCE_LABELS,
   type FlightPlan,
@@ -41,6 +43,9 @@ const panelStyles = `
   .flyby-panel .stat{padding:10px;border:1px solid #31516a;border-radius:8px;background:#15334d}.flyby-panel .stat span{display:block;color:#a8c6d9;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.flyby-panel .stat strong{display:block;margin-top:6px;color:#fff;font-size:19px}
   .flyby-panel .progress{height:8px;margin:12px 0 18px;border-radius:8px;background:#27455b;overflow:hidden}.flyby-panel .progress span{display:block;height:100%;border-radius:8px;background:#79e6dc;transition:width .25s}
   .flyby-panel .message{min-height:44px;margin:14px 0;padding:12px 14px;border-left:3px solid #79e6dc;border-radius:5px;background:#102940;color:#e5f4ff;line-height:1.5}
+  .flyby-panel .result-screen{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#020b18e8}
+  .flyby-panel .result-card{width:min(440px,100%);padding:28px;border:1px solid #71cfc8;border-radius:16px;background:#102a42;text-align:center;box-shadow:0 18px 50px #0009}
+  .flyby-panel .result-card h2{margin:0 0 12px}.flyby-panel .result-card p{line-height:1.5}
   .flyby-panel .controls{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:12px 0}
   .flyby-panel .action-dock{position:fixed;left:50%;bottom:58px;z-index:20;width:min(1000px,calc(100vw - 24px));max-height:50vh;overflow:hidden;transform:translateX(-50%);padding:8px 14px;border:1px solid #47728a;border-radius:12px;background:#081827f5;box-shadow:0 8px 30px #0009}
   .flyby-panel .action-dock .controls{margin:6px 0}
@@ -58,16 +63,12 @@ const panelStyles = `
   .flyby-panel .plan label{display:grid;gap:7px;color:#d9eaf4;font-size:13px;font-weight:bold}
   .flyby-panel .plan output{color:#8ce9db}.flyby-panel input[type=range]{width:100%;accent-color:#79e6dc}
   .flyby-panel .dummy-note{margin:10px 0;padding:10px 12px;border:1px solid #876d4f;border-radius:8px;background:#352d24;color:#ffdfaa;font-size:13px}
-  .flyby-panel #flyby-orbit-guide{fill:none;stroke:#f2c66d;stroke-width:1.5;stroke-dasharray:5 5;opacity:.7;animation:orbit-pulse 2s ease-in-out infinite}
   .flyby-panel #flyby-asteroids g{transform-box:fill-box;transform-origin:center;animation:asteroid-drift 5s ease-in-out infinite alternate}
   .flyby-panel #flyby-asteroids g:nth-child(even){animation-delay:-2s;animation-duration:7s}
   .flyby-panel #flyby-engine-flame{animation:engine-flicker .12s steps(2,end) infinite alternate}
   .flyby-panel #flyby-earth{animation:planet-glow 4s ease-in-out infinite}
-  .flyby-panel.flyby-launching #flyby-ship{transform-box:fill-box;transform-origin:center;animation:flyby-liftoff 2s cubic-bezier(.2,.7,.3,1) both}
-  .flyby-panel.flyby-launching #flyby-engine-flame{visibility:visible!important}
   .flyby-panel #flyby-ship{filter:drop-shadow(0 0 3px #78e7ffb8)}
   .flyby-panel #flyby-ship circle:first-of-type{animation:rocket-beacon 1.4s ease-in-out infinite}
-  .flyby-panel #flyby-moon{transform-box:fill-box;transform-origin:center;animation:moon-drift 7s ease-in-out infinite}
   .flyby-panel #flyby-path{animation:path-flow 1.2s linear infinite}
   .flyby-panel .camera-title span:last-child{animation:status-blink 2s ease-in-out infinite}
   .flyby-panel .science-card.done{animation:science-pop .35s ease-out}
@@ -100,7 +101,7 @@ export class FlybyScene extends ChapterScene {
   private flightState: FlybyState = { ...initialFlybyState };
   private readonly heldControls: FlightControls = { ...controlsTemplate };
   private renderFlight: (() => void) | undefined;
-  private rocketMarker: { setPosition(x: number, y: number): unknown; destroy(): void } | undefined;
+  private rocketMarker: { setPosition(x: number, y: number): unknown; setVisible(visible: boolean): unknown; destroy(): void } | undefined;
   private readonly asteroidMarkers: Array<{ setPosition(x: number, y: number): unknown; destroy(): void }> = [];
   private lastFlightRender = 0;
 
@@ -130,7 +131,7 @@ export class FlybyScene extends ChapterScene {
     content.innerHTML = `
       <p class="eyebrow">CONTINUOUS GAME · STAGE 1 OF 2</p>
       <h2>Mission Control: Moon flyby</h2>
-      <p class="intro">Launch from the pad, complete one full circuit along the gold orbit around the Moon, collect four science readings, then return safely to Earth. The controls stay pinned at the bottom, so you never need to scroll to steer or do a job.</p>
+      <p class="intro">Launch from the pad, fly around the Moon once, then return to Earth. Science readings are optional. The controls stay pinned at the bottom, so you never need to scroll to steer or do a job.</p>
       <p class="note">Only fuel and power are limited. Take as much time as you need.</p>
       <div class="mission-grid">
         <div class="camera" aria-label="Live ship camera">
@@ -139,11 +140,8 @@ export class FlybyScene extends ChapterScene {
             <defs><radialGradient id="flight-space"><stop stop-color="#173b56"/><stop offset="1" stop-color="#06121f"/></radialGradient></defs>
             <rect width="1000" height="200" fill="url(#flight-space)"/>
             <g fill="#e1f4ff" opacity=".8"><circle cx="24" cy="24" r="1"/><circle cx="128" cy="18" r="1.2"/><circle cx="220" cy="32" r=".9"/><circle cx="330" cy="18" r="1"/><circle cx="505" cy="174" r="1.1"/><circle cx="58" cy="105" r=".8"/><circle cx="420" cy="72" r="1.1"/><circle cx="740" cy="35" r="1.2"/><circle cx="925" cy="112" r="1.1"/></g>
-            <path d="M102 142Q440 160 790 76" fill="none" stroke="#8fb5ca" stroke-width="1" stroke-dasharray="5 9" opacity=".28"/>
             <polyline id="flyby-path" points="" fill="none" stroke="#77e6d7" stroke-width="3" stroke-dasharray="8 7" opacity=".8"/>
-            <ellipse id="flyby-orbit-guide" cx="780" cy="113" rx="135" ry="22"/>
-            <path d="M646 107 652 103 651 110ZM914 119 908 123 909 116Z" fill="#f2d18b" opacity=".9"/>
-            <text id="flyby-orbit-label" x="780" y="84" fill="#f2d18b" font-size="8" text-anchor="middle">REQUIRED ORBIT · 0%</text>
+            <text id="flyby-orbit-label" x="780" y="84" fill="#f2d18b" font-size="8" text-anchor="middle">MOON CIRCUIT · 0%</text>
             <g id="flyby-earth"><circle cx="0" cy="0" r="60" fill="#24689e" stroke="#8bd4f5" stroke-width="2"/><g transform="scale(2.35)"><path d="M-20-7Q-12-24-2-17L4-12 0-5-7-7-11 0-19 2ZM2-3 10-10 20-6 17 2 11 4 9 13 3 19-1 10-7 5-5-1Z" fill="#73b98a"/><path d="M-24-12Q-10-28 9-22M-23 13Q-8 25 12 20" fill="none" stroke="#d4f4ff" stroke-width="2" opacity=".8"/></g><circle cx="0" cy="0" r="63" fill="none" stroke="#65c7e8" stroke-width="1.5" opacity=".65"/></g>
             <g id="flyby-moon"><circle cx="0" cy="0" r="20" fill="#a9bac9" stroke="#e1e9ee" stroke-width="1.5"/><circle cx="-7" cy="-5" r="5" fill="#75899a"/><circle cx="9" cy="9" r="6" fill="#7e92a2"/><circle cx="5" cy="-13" r="3" fill="#8195a3"/><path d="M-15 10Q-8 5-4 14M8-2Q15-8 18-1" fill="none" stroke="#dce4e6" stroke-width="1.5"/></g>
             <g id="flyby-asteroids"></g>
@@ -179,8 +177,8 @@ export class FlybyScene extends ChapterScene {
       <p class="message" id="flyby-message" aria-live="polite"></p>
       <div class="action-dock" id="flyby-action-dock" aria-label="Flight controls and mission actions">
         <div class="plan" id="flyby-plan">
-          <label>Fuel <output id="fuel-output">100%</output>
-            <input id="fuel-fill" type="range" min="0" max="100" step="10" value="100" aria-label="Rocket fuel load"/>
+          <label>Fuel <output id="fuel-output">30%</output>
+            <input id="fuel-fill" type="range" min="0" max="30" step="1" value="30" aria-label="Rocket fuel load"/>
           </label>
           <label>Power <output id="battery-output">100%</output>
             <input id="battery-store" type="range" min="25" max="100" step="5" value="100" aria-label="Stored rocket energy"/>
@@ -189,16 +187,24 @@ export class FlybyScene extends ChapterScene {
         <div class="controls" id="flyby-launch"><button type="button" data-action="launch">Launch the survey rocket</button></div>
         <div id="flyby-flight" hidden>
           <div class="controls" role="group" aria-label="Hold to steer the spacecraft">
-            <button type="button" class="hold-control" data-control="left" aria-label="Thrust left">◀ Left thruster</button>
-            <button type="button" class="hold-control" data-control="up" aria-label="Thrust up">▲ Main thruster</button>
-            <button type="button" class="hold-control" data-control="down" aria-label="Thrust down">▼ Reverse thruster</button>
-            <button type="button" class="hold-control" data-control="right" aria-label="Thrust right">Right thruster ▶</button>
+            <button type="button" class="hold-control" data-control="left" aria-label="Turn left">Turn left</button>
+            <button type="button" class="hold-control" data-control="up" aria-label="Thrust forward">Forward</button>
+            <button type="button" class="hold-control" data-control="down" aria-label="Thrust backward">Reverse</button>
+            <button type="button" class="hold-control" data-control="right" aria-label="Turn right">Turn right</button>
           </div>
-          <p class="key-hint">Hold arrows to steer · X reverse · release to brake · P photos · R radiation · S sunlight · G gravity.</p>
+          <p id="flyby-flight-message" class="key-hint" role="status"></p>
+          <p class="key-hint">Left / right turn; up / W flies forward; down / X reverses. Release to brake. P photos; R radiation; S sunlight; G gravity.</p>
           <div class="controls" id="flyby-instruments"></div>
+          <div class="controls"><button type="button" data-action="retry">Restart flight</button></div>
         </div>
-        <div class="controls" id="flyby-retry" hidden><button type="button" data-action="retry">Restart flight</button></div>
-        <div class="controls" id="flyby-continue" hidden><button type="button" data-action="continue">Launch the rover mission</button></div>
+      </div>
+      <div class="result-screen" id="flyby-result" role="dialog" aria-modal="true" aria-labelledby="flyby-result-title" hidden>
+        <div class="result-card">
+          <h2 id="flyby-result-title"></h2>
+          <p id="flyby-result-detail"></p>
+          <div class="controls" id="flyby-retry" hidden><button type="button" data-action="retry">Retry</button></div>
+          <div class="controls" id="flyby-continue" hidden><button type="button" data-action="continue">Launch the rover mission</button><button type="button" data-action="retry">Fly again</button></div>
+        </div>
       </div>
       <p class="note">Science references: Artemis I radiation measurements (~1 mSv/day near the Moon), sunlight at lunar distance (~1,361 W/m²), and lunar gravity (~1.62 m/s²). These are educational reference values, not live readings.</p>`;
     panel.append(content);
@@ -238,15 +244,14 @@ export class FlybyScene extends ChapterScene {
 
     const updateDisplay = (): void => {
       const state = this.flightState;
-      const speed = Math.hypot(state.vx, state.vy);
+      const speed = flybyScreenSpeed(state);
       const flightActive = ['launching', 'cruise', 'returning'].includes(state.phase);
       panel.classList.toggle('flyby-launching', state.phase === 'launching');
       content.classList.toggle('flyby-flight-active', flightActive);
       const mapPoint = (point: { x: number; y: number }): { x: number; y: number } => ({
-        x: 18 + point.x / FLIGHT_WORLD.width * 964,
-        y: 72 + (FLIGHT_WORLD.height - point.y) / FLIGHT_WORLD.height * 92,
+        x: 18 + point.x / FLIGHT_WORLD.width * FLYBY_VIEW.width,
+        y: 72 + (FLIGHT_WORLD.height - point.y) / FLIGHT_WORLD.height * FLYBY_VIEW.height,
       });
-      const earth = mapPoint(FLIGHT_WORLD.earth);
       const moon = mapPoint(FLIGHT_WORLD.moon);
       const ship = mapPoint(state);
       const liveCamera = content.querySelector<SVGSVGElement>('#flyby-live-camera');
@@ -254,11 +259,13 @@ export class FlybyScene extends ChapterScene {
       const earthElement = content.querySelector<SVGGElement>('#flyby-earth');
       const moonElement = content.querySelector<SVGGElement>('#flyby-moon');
       const shipElement = content.querySelector<SVGGElement>('#flyby-ship');
-      earthElement?.setAttribute('transform', `translate(${earth.x.toFixed(1)} ${earth.y.toFixed(1)})`);
-      moonElement?.setAttribute('transform', `translate(${moon.x.toFixed(1)} ${moon.y.toFixed(1)})`);
-      shipElement?.setAttribute('transform', `translate(${ship.x.toFixed(1)} ${ship.y.toFixed(1)}) rotate(${(90 - state.heading * 180 / Math.PI).toFixed(1)}) scale(.42)`);
+      earthElement?.setAttribute('transform', 'translate(-130 250) scale(4)');
+      moonElement?.setAttribute('transform', `translate(${moon.x.toFixed(1)} ${moon.y.toFixed(1)}) scale(${FLYBY_VIEW.moonRadius / 20})`);
+      shipElement?.setAttribute('visibility', state.phase === 'complete' ? 'hidden' : 'visible');
+      this.rocketMarker?.setVisible(state.phase !== 'complete');
+      shipElement?.setAttribute('transform', `translate(${ship.x.toFixed(1)} ${ship.y.toFixed(1)}) rotate(${(90 - state.heading * 180 / Math.PI).toFixed(1)}) scale(.28)`);
       const engineFlame = content.querySelector<SVGPathElement>('#flyby-engine-flame');
-      engineFlame?.setAttribute('visibility', Object.values(this.heldControls).some(Boolean) ? 'visible' : 'hidden');
+      engineFlame?.setAttribute('visibility', (this.heldControls.up && !this.heldControls.down && state.fuel > 0 && state.battery > 0) ? 'visible' : 'hidden');
       FLIGHT_ASTEROIDS.forEach((asteroid, index) => {
         const point = mapPoint(asteroid);
         content.querySelector<SVGGElement>(`#asteroid-${index}`)?.setAttribute('transform', `translate(${point.x.toFixed(1)} ${point.y.toFixed(1)}) scale(${(asteroid.radius / 18 * .45).toFixed(2)})`);
@@ -278,21 +285,29 @@ export class FlybyScene extends ChapterScene {
         crashed: 'Flight ended',
       })[state.phase];
       const orbitPercent = Math.floor(state.orbitProgress / (Math.PI * 2) * 100);
-      content.querySelector<SVGTextElement>('#flyby-orbit-label')!.textContent = 'REQUIRED LUNAR ORBIT · ' + orbitPercent + '%';
+      content.querySelector<SVGTextElement>('#flyby-orbit-label')!.textContent = 'MOON CIRCUIT · ' + orbitPercent + '%';
       content.querySelector<HTMLElement>('#flyby-fuel')!.textContent = `${state.fuel.toFixed(0)}%`;
       content.querySelector<HTMLElement>('#flyby-battery')!.textContent = `${state.battery.toFixed(0)}%`;
       content.querySelector<HTMLElement>('#flyby-position')!.textContent = `${state.x.toFixed(0)}, ${state.y.toFixed(0)}`;
       content.querySelector<HTMLElement>('#flyby-speed')!.textContent = `${speed.toFixed(1)} m/s`;
       content.querySelector<HTMLElement>('#flyby-radiation')!.textContent = state.doseMsv ? `${state.doseMsv} mSv/day` : 'Not measured';
       content.querySelector<HTMLElement>('#flyby-message')!.textContent = state.message;
+      content.querySelector<HTMLElement>('#flyby-flight-message')!.textContent = state.message;
       content.querySelector<HTMLElement>('#flyby-camera-state')!.textContent = state.phase === 'briefing' ? '● READY' : state.phase === 'complete' ? '● HOME SAFE' : '● LIVE';
       content.querySelector<HTMLElement>('#flyby-launch')!.hidden = state.phase !== 'briefing';
       content.querySelector<HTMLElement>('#flyby-plan')!.hidden = state.phase !== 'briefing';
       content.querySelector<HTMLElement>('#flyby-flight')!.hidden = !['launching', 'cruise', 'returning'].includes(state.phase);
+      const result = content.querySelector<HTMLElement>('#flyby-result')!;
+      const showResult = state.phase === 'crashed' || state.phase === 'complete';
+      const newlyShown = showResult && result.hidden;
+      result.hidden = !showResult;
+      content.querySelector<HTMLElement>('#flyby-result-title')!.textContent = state.phase === 'complete' ? 'You successfully completed the mission!' : 'Mission failed';
+      content.querySelector<HTMLElement>('#flyby-result-detail')!.textContent = state.phase === 'complete' ? 'You circled the Moon and returned to Earth.' : state.crashCause === 'asteroid' ? 'Asteroid hit' : 'The spacecraft hit the Moon.';
       content.querySelector<HTMLElement>('#flyby-retry')!.hidden = state.phase !== 'crashed';
       content.querySelector<HTMLElement>('#flyby-continue')!.hidden = state.phase !== 'complete';
+      if (newlyShown) result.querySelector<HTMLButtonElement>(state.phase === 'complete' ? '[data-action=continue]' : '[data-action=retry]')?.focus();
 
-      const progress = state.phase === 'complete' ? 100 : Math.min(95, state.science.length * 16 + orbitPercent * 0.31 + (state.phase === 'returning' ? 8 : 0));
+      const progress = orbitPercent;
       content.querySelector<HTMLElement>('#flyby-progress')!.style.width = `${progress}%`;
       content.querySelector<HTMLElement>('[role="progressbar"]')!.setAttribute('aria-valuenow', `${progress}`);
       for (const { science } of scienceActions) {
@@ -343,7 +358,7 @@ export class FlybyScene extends ChapterScene {
         this.flightState = launchFlyby(configureFlyby(this.flightState, plan));
       }
       else if (button.dataset.action === 'science') this.flightState = collectFlybyScience(this.flightState, button.dataset.science as FlybyScience);
-      else if (button.dataset.action === 'retry') this.flightState = restartFlyby();
+      else if (button.dataset.action === 'retry') { Object.assign(this.heldControls, controlsTemplate); this.flightState = restartFlyby(); }
       else if (button.dataset.action === 'continue' && this.flightState.phase === 'complete') {
         const label = document.getElementById('chapter-label');
         if (label) label.textContent = 'MISSION 02 / Robots go first';
@@ -370,7 +385,7 @@ export class FlybyScene extends ChapterScene {
       if (event.repeat) return;
       const key = event.key.toLowerCase();
       const science = scienceKeys[key];
-      if (science && ['launching', 'cruise'].includes(this.flightState.phase)) {
+      if (science && ['launching', 'cruise', 'returning'].includes(this.flightState.phase)) {
         event.preventDefault();
         this.flightState = collectFlybyScience(this.flightState, science);
         updateDisplay();
@@ -416,7 +431,7 @@ export class FlybyScene extends ChapterScene {
   update(time: number, delta: number): void {
     if (this.flightState.phase === 'briefing' || this.flightState.phase === 'complete' || this.flightState.phase === 'crashed') return;
     this.flightState = stepFlyby(this.flightState, this.heldControls, delta / 1000);
-    if (time - this.lastFlightRender >= 80) {
+    if (this.flightState.phase === 'complete' || this.flightState.phase === 'crashed' || time - this.lastFlightRender >= 80) {
       this.lastFlightRender = time;
       this.renderFlight?.();
     }

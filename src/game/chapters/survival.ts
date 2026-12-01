@@ -31,7 +31,7 @@ import { gaugeModel } from '../../rules/chapter5/gauges';
 import type { ResourceId } from '../../data/chapter5/gauges';
 import './survival/site.css';
 import equatorImageUrl from '../../../assets/images/apollo11-moonwalker.jpg?url';
-import southPoleMosaicUrl from '../../../assets/images/south-pole-mosaic.jpg?url';
+import { regionImages } from './survival/regionImages';
 
 export class SurvivalScene extends ChapterScene {
   private state: Chapter5State = initialChapter5State();
@@ -730,15 +730,17 @@ export class SurvivalScene extends ChapterScene {
         const picture = document.createElement('figure');
         picture.className = `survival-region-picture survival-region-picture-${region.id}`;
         const image = document.createElement('img');
-        image.src = southPoleMosaicUrl;
-        image.alt = `NASA Clementine mosaic showing the lunar south-pole terrain around ${region.name}; regional context view, not a site close-up.`;
+        const regionImage = regionImages[region.id];
+        image.src = regionImage.url;
+        image.alt = regionImage.alt;
+        image.loading = 'lazy';
         const credit = document.createElement('figcaption');
         const sourceLink = document.createElement('a');
-        sourceLink.href = 'https://images.nasa.gov/details/PIA00001';
+        sourceLink.href = regionImage.source;
         sourceLink.target = '_blank';
         sourceLink.rel = 'noopener noreferrer';
-        sourceLink.textContent = 'NASA/JPL/USGS ? Clementine south-pole mosaic (1996)';
-        credit.append(sourceLink, document.createTextNode(' ? regional context, not a site close-up'));
+        sourceLink.textContent = 'NASA/GSFC/Arizona State University';
+        credit.append(document.createTextNode(`${regionImage.caption} - `), sourceLink);
         picture.append(image, credit);
         card.append(name, picture);
         for (const id of region.factIds) card.append(factElement(id));
