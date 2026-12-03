@@ -101,16 +101,16 @@ export class SurvivalScene extends ChapterScene {
     let progress: TrainingProgress = initialTrainingProgress();
     let entries: TrainingEntry[] = [];
     let attempts: TrainingAttempt[] = [];
+    let logStartIndex = 0;
     try {
       const saved = localStorage.getItem(trainingStorageKey);
       if (saved === 'complete') progress = { completed: [...trainingOrder], finished: true };
       else if (saved) {
         const parsed: unknown = JSON.parse(saved);
-        const record = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as { completed?: unknown; entries?: unknown; attempts?: unknown } : { completed: parsed };
+        const record = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as { completed?: unknown } : { completed: parsed };
         const completed = record.completed;
         if (Array.isArray(completed) && completed.every((name, index) => name === trainingOrder[index]) && completed.length <= trainingOrder.length) {
           progress = { completed: completed as TrainingChallenge[], finished: completed.length === trainingOrder.length };
-          if (Array.isArray(record.entries) && Array.isArray(record.attempts)) { entries = record.entries as TrainingEntry[]; attempts = record.attempts as TrainingAttempt[]; }
         }
       }
     } catch { /* Training continues when storage is unavailable. */ }
@@ -118,6 +118,7 @@ export class SurvivalScene extends ChapterScene {
     let currentAttempt: TrainingAttempt | null = null;
     let pendingBranch: { attempt: TrainingAttempt; morning: number } | null = null;
     const beginAttempt = (challenge: TrainingChallenge, plan?: Parameters<typeof startStormAlert>[0]) => {
+      logStartIndex = entries.length;
       if (pendingBranch && pendingBranch.attempt.challenge === challenge) {
         const { attempt, morning } = pendingBranch;
         const replayed = replayAttempt(attempt, undefined, morning);
@@ -126,7 +127,7 @@ export class SurvivalScene extends ChapterScene {
         entries.push(...previous.slice(0, morning - 1).map(entry => ({ ...entry, links: (entry.links ?? []).filter(day => day < morning) })));
         currentAttempt = { ...attempt, choices: [...attempt.choices.slice(0, morning - 1)] };
         pendingBranch = null;
-        try { localStorage.setItem(trainingStorageKey, JSON.stringify({ completed: progress.completed, entries, attempts })); } catch { /* Continue without storage. */ }
+        logStartIndex = entries.length;
         return replayed.state;
       }
       currentAttempt = { challenge, region: this.state.chosenRegion ?? 'haworth', choices: [], plan };
@@ -159,7 +160,7 @@ export class SurvivalScene extends ChapterScene {
       const view = document.createElement('section'); view.className = 'survival-log'; view.setAttribute('aria-label', 'Decision log'); view.hidden = true;
       const title = document.createElement('h2'); title.textContent = 'Decision log'; view.append(title);
       const list = document.createElement('ol');
-      for (const entry of [...entries].reverse()) {
+      for (const entry of entries.slice(logStartIndex).reverse()) {
         const line = document.createElement('li');
         const links = (entry.links ?? []).map(day => ` ↳ Day ${day}: low energy`).join('');
         line.textContent = getPlayerProfile().ageRange === '10-12' ? `${entry.challenge} · Day ${entry.day}: ${entry.description} · +${entry.science} science ↳ ${entry.energyUsed} kWh because ${entry.energyUsed ? 'the activity or oxygen production uses energy' : 'this choice uses no extra energy'}. ${entry.changes}${links}` : `Day ${entry.day} 🧪 ${entry.description} ↳ ⚡. Choices can use energy.${links}`;
@@ -223,7 +224,7 @@ export class SurvivalScene extends ChapterScene {
       const challenge = currentAttempt.challenge;
       saveAttempt();
       progress = finishChallenge(progress, challenge);
-      try { localStorage.setItem(trainingStorageKey, JSON.stringify({ completed: progress.completed, entries, attempts })); } catch { /* The current session still works. */ }
+      try { localStorage.setItem(trainingStorageKey, JSON.stringify({ completed: progress.completed })); } catch { /* The current session still works. */ }
       if (progress.finished) {
         replayMode = true;
         showFinalDebrief();

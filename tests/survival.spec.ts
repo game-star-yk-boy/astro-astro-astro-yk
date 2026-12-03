@@ -149,6 +149,9 @@ for (const age of ['7-9', '10-12'] as const) {
     await page.getByRole('button', { name: 'Quiet Sun' }).click();
     await audit();
     await page.getByRole('button', { name: 'Start Storm alert' }).click();
+    await page.getByRole('button', { name: 'ðŸ’¡ Log' }).click();
+    await expect(page.getByRole('region', { name: 'Decision log' }).locator('li')).toHaveCount(0);
+    await page.getByRole('button', { name: 'ðŸ’¡ Log' }).click();
     for (let day = 1; day <= 6; day++) {
       await page.getByRole('combobox', { name: 'Oxygen to make today (kg)' }).selectOption(day >= 5 ? '1' : '0');
       await page.getByRole('button', { name: 'Rest', exact: true }).click();
@@ -192,6 +195,9 @@ for (const age of ['7-9', '10-12'] as const) {
       await page.getByRole('button', { name: 'Near the south pole' }).click();
       await page.getByRole('button', { name: 'Choose Haworth' }).click();
       await expect(page.getByRole('button', { name: 'Begin Ice to air' })).toBeVisible();
+      await page.getByRole('button', { name: 'Begin Ice to air' }).click();
+      await page.getByRole('button', { name: 'ðŸ’¡ Log' }).click();
+      await expect(page.getByRole('region', { name: 'Decision log' }).locator('li')).toHaveCount(0);
     }
     await page.getByRole('button', { name: 'All missions' }).click();
     await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'menu');
