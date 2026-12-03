@@ -66,6 +66,8 @@ test('First landing controls the descent, starts an astronaut EVA, and allows a 
   const gaitBeforeNextStep = await canvas.getAttribute('data-first-landing-walk-phase');
   await page.waitForTimeout(120);
   expect(await canvas.getAttribute('data-first-landing-walk-phase')).not.toBe(gaitBeforeNextStep);
+  // Leave the lander's refill radius before measuring oxygen consumption.
+  await page.waitForTimeout(800);
   await page.keyboard.up('ArrowRight');
   await page.keyboard.up('ArrowUp');
   await expect.poll(async () => Number(await canvas.getAttribute('data-first-landing-walk-phase'))).toBe(0);

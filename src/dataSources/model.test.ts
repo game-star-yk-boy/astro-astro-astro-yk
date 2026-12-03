@@ -38,6 +38,14 @@ describe('where our data comes from model', () => {
     expect(missing, `Chapter 5 sources missing from filter: ${missing.join(', ')}`).toEqual([]);
   });
 
+  it('includes the Survival region photographs with their credits', () => {
+    const model = buildDataSourcesModel(input);
+    for (const file of ['haworth.jpg', 'mons-mouton.png', 'malapert.png', 'nobile.jpg']) {
+      const image = model.creditedMedia.find(item => item.fileName === file);
+      expect(image?.credit).toContain('NASA/GSFC/Arizona State University');
+    }
+  });
+
   it('places every local image and sound in credited media or Needs a credit', () => {
     const model = buildDataSourcesModel(input);
     const classified = new Set([

@@ -27,6 +27,11 @@ for (const age of ['7-9', '10-12'] as const) {
       await expect(view.getByText('(not fully checked)').first()).toBeVisible();
     }
 
+    const winterSource = view.locator('[data-source-key="SRC-R19-2-09"] a');
+    const sensorSource = view.locator('[data-source-key="SRC-R14D-15"] a');
+    await expect(winterSource).toHaveAttribute('href', /20205002224/);
+    await expect(sensorSource).toHaveAttribute('href', /to-protect-artemis-ii-astronauts/);
+
     const sourceFilter = view.getByLabel('Show sources for:');
     await sourceFilter.focus();
     for (let step = 0; step < 5; step += 1) await page.keyboard.press('ArrowDown');
@@ -46,6 +51,9 @@ for (const age of ['7-9', '10-12'] as const) {
     await picturesSummary.focus();
     await page.keyboard.press('Enter');
     await expect(view.locator('#pictures-and-sounds details.ds-media-kind[open] .ds-media').first()).toBeVisible();
+    for (const file of ['haworth.jpg', 'mons-mouton.png', 'malapert.png', 'nobile.jpg']) {
+      await expect(view.locator('.ds-media').filter({ hasText: file })).toContainText('NASA/GSFC/Arizona State University');
+    }
     await expect(view.getByRole('heading', { name: 'Game numbers' })).toBeVisible();
     await expect(view.getByText('Made up to make the game playable')).toBeVisible();
 

@@ -5,6 +5,7 @@ import { equatorBriefing, factText } from '../../data/chapter5/site';
 import { chapter5Facts, type Chapter5FactId } from '../../data/chapter5/facts';
 import { chapter5Data } from '../../data/chapter5/data-screen';
 import { GROUP_WORDS } from '../../facts/sources';
+import { chapter5SourceLinks } from './survival/sourceLinks';
 import { regions } from '../../data/chapter5/regions';
 import { initialChapter5State, chooseRegion, type Chapter5State } from '../../rules/chapter5/state';
 import { LABEL_WORDS } from '../../facts/types';
@@ -64,6 +65,18 @@ export class SurvivalScene extends ChapterScene {
       element.textContent = text;
       panel.append(element);
     };
+    const appendSourceLinks = (container: HTMLElement, keys: readonly string[]) => {
+      container.append('Sources: ');
+      chapter5SourceLinks(keys).forEach((source, index) => {
+        if (index) container.append(', ');
+        const link = document.createElement('a');
+        link.href = source.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = source.title;
+        container.append(link);
+      });
+    };
     const button = (title: string, action: () => void, parent: HTMLElement = panel) => {
       const element = document.createElement('button');
       element.type = 'button';
@@ -81,7 +94,7 @@ export class SurvivalScene extends ChapterScene {
       const text = document.createElement('p');
       text.textContent = factText(id, getPlayerProfile().ageRange);
       const sources = document.createElement('small');
-      sources.textContent = `Source references: ${chapter5Facts[id].sources.join(', ')}`;
+      appendSourceLinks(sources, chapter5Facts[id].sources);
       item.append(label, text, sources);
       return item;
     };
@@ -175,7 +188,7 @@ export class SurvivalScene extends ChapterScene {
         const p = document.createElement('p'); p.dataset.sourceKey = source.key;
         if (source.url) { const link = document.createElement('a'); link.href = source.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = source.title; p.append(link); }
         else p.textContent = source.title;
-        p.append(` - ${source.organisation} (${source.key})`); panel.append(p);
+        p.append(` - ${source.organisation}`); panel.append(p);
       }
       section('NASA data');
       paragraph(`Archived, not live: ${data.archive.months.map(month => month.month).join(' and ')}. Downloaded ${data.archive.downloadedAt}. Dates were moved onto mission days.`);
@@ -783,7 +796,7 @@ export class SurvivalScene extends ChapterScene {
       image.src = equatorImageUrl;
       image.alt = 'Apollo 11 astronaut Buzz Aldrin standing on the Moon near the lunar equator';
       const credit = document.createElement('figcaption');
-      credit.textContent = 'Apollo 11 near the Moon?s equator ? NASA / Neil Armstrong ? NASA Image Library';
+      credit.textContent = 'Apollo 11 near the Moon\'s equator - NASA / Neil Armstrong - NASA Image Library';
       backdrop.append(image, credit);
       panel.append(backdrop);
       const facts = document.createElement('ul');
@@ -793,7 +806,8 @@ export class SurvivalScene extends ChapterScene {
         const text = document.createElement('p');
         text.textContent = fact.text;
         const sources = document.createElement('small');
-        sources.textContent = `${fact.label} · Source references: ${fact.sources.join(', ')}`;
+        sources.textContent = `${fact.label} · `;
+        appendSourceLinks(sources, fact.sources);
         item.append(text, sources);
         facts.append(item);
       }

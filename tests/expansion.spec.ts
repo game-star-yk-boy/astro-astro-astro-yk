@@ -1,10 +1,10 @@
-import { openMission } from './helpers/onboarding';
+import { enterDirectory, openMission } from './helpers/onboarding';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 type CanvasBounds = { x: number; y: number; width: number; height: number };
 
 async function openExpansion(page: Page) {
-  await page.goto('/');
+  await enterDirectory(page);
   await openMission(page, 'expansion');
 
   const canvas = page.locator('#game-container canvas');
@@ -64,11 +64,13 @@ async function collectCargo(page: Page, bounds: CanvasBounds) {
 }
 
 async function triggerRandomFlare(page: Page, canvas: Locator) {
+  // The HUD updates on the next frame after the test clock is changed.
+  await expect.poll(async () => {
+    const value = Number(await canvas.getAttribute('data-expansion-next-flare'));
+    return value >= 20 && value <= 40;
+  }).toBe(true);
   const baseTime = await page.evaluate(() => Date.now());
   const interval = Number(await canvas.getAttribute('data-expansion-next-flare'));
-  expect(interval).toBeGreaterThanOrEqual(20);
-  expect(interval).toBeLessThanOrEqual(40);
-
   const flareTime = baseTime + interval * 1000;
   await page.clock.setFixedTime(flareTime);
   await expect(canvas).toHaveAttribute('data-expansion-phase', 'hazard');
@@ -184,7 +186,7 @@ test('Expansion can trigger a random flare during cargo pickup and resume collec
 });
 
 test('Expansion order terminal and confirmation are keyboard accessible', async ({ page }) => {
-  await page.goto('/');
+  await enterDirectory(page);
   await openMission(page, 'expansion');
 
   const canvas = page.locator('#game-container canvas');
@@ -283,6 +285,7 @@ test('Expansion shows the randomly timed solar flare warning over the lunar map'
   await confirmRecommendedOrder(page, bounds);
   await page.clock.setFixedTime(await page.evaluate(() => Date.now()));
   await collectCargo(page, bounds);
+  await page.waitForTimeout(800);
   const flareTime = await triggerRandomFlare(page, canvas);
   await page.clock.pauseAt(new Date(flareTime));
   await expect(canvas).toHaveScreenshot('expansion-solar-flare-warning.png', {

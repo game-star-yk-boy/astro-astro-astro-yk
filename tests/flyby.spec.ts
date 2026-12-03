@@ -180,8 +180,8 @@ test('a full Moon circuit and return to Earth shows the completion screen', asyn
   await enterDirectory(page);
   await openMission(page, 'flyby');
   await page.getByRole('button', { name: /launch the survey rocket/i }).click();
-  const points = [[250, 300], [540, 340], [600, 330], [600, 570], [950, 570],
-    [950, 90], [600, 90], [600, 570], [540, 340], [250, 300], [100, 90]];
+  const points = [[250, 300], [540, 340], [600, 330], [600, 590], [950, 590],
+    [950, 50], [600, 50], [600, 590], [540, 340], [250, 300], [100, 90]];
   let waypoint = 0;
   let left = false, right = false, forward = false;
   const setKey = async (key: string, pressed: boolean, previous: boolean) => {
@@ -192,7 +192,7 @@ test('a full Moon circuit and return to Earth shows the completion screen', asyn
   for (let i = 0; i < 1000 && !(await page.getByRole('dialog').isVisible()); i += 1) {
     const [x, y] = (await page.locator('#flyby-position').innerText()).split(',').map(Number);
     const [targetX, targetY] = points[waypoint];
-    if (Math.hypot(targetX - x, targetY - y) < 10 && waypoint < points.length - 1) {
+    if (Math.abs(targetX - x) < 20 && Math.abs(targetY - y) < 65 && waypoint < points.length - 1) {
       waypoint += 1;
       continue;
     }

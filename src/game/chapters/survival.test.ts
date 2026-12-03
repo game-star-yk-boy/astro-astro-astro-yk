@@ -4,6 +4,7 @@ import { chapters } from './catalog';
 import { chapter5Facts } from '../../data/chapter5/facts';
 import { chapter5Data } from '../../data/chapter5/data-screen';
 import { sources } from '../../facts/sources';
+import { chapter5SourceLinks } from './survival/sourceLinks';
 import { allFacts, lifeSupport, radiation } from '../../facts';
 import { food } from '../../facts/food';
 import type { Fact } from '../../facts/types';
@@ -496,6 +497,14 @@ describe('P16 data and balance', () => {
     expect(data.facts.some(fact => fact.id === 'radiation.stormLimit')).toBe(true);
     expect(data.gameNumbers.map(item => item.name)).toEqual(Object.keys(settings));
     expect(data.gameNumbers.find(item => item.name === 'extraHeatingPerDarkDay')?.derived).toBe(true);
+  });
+
+  it('turns every Survival fact citation into a titled URL link', () => {
+    for (const fact of Object.values(chapter5Facts)) {
+      const citations = chapter5SourceLinks(fact.sources);
+      expect(citations).toHaveLength(fact.sources.length);
+      expect(citations.every(source => source.title.trim() && /^https:\/\//.test(source.url))).toBe(true);
+    }
   });
   it('compares a careful and lazy plan for food and communications', () => {
     let careful = startFreshFood(), lazy = startFreshFood();

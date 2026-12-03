@@ -1,11 +1,12 @@
 import { allImages, allSounds } from '../../media-ts';
+import { regionImages } from '../game/chapters/survival/regionImages';
 import { chapter5Data } from '../data/chapter5/data-screen';
 import { chapters } from '../game/chapters/catalog';
 import { GROUP_WORDS, getSource, mediaSourceKey, sources, textSources } from '../facts/sources';
 import { NASA_WHY_USED_BY_SOURCE } from './whyUsedBySource';
 import type { DataSourcesInput, LocalMediaKind } from './model';
 
-const imageFiles = Object.keys(import.meta.glob('../../assets/images/**/*'));
+const imageFiles = Object.keys(import.meta.glob(['../../assets/images/**/*', '../../assets/chapters/**/*.{png,jpg,jpeg,webp,gif,svg}']));
 const audioFiles = Object.keys(import.meta.glob('../../assets/audio/**/*'));
 
 function localFiles(paths: readonly string[], kind: LocalMediaKind) {
@@ -24,6 +25,11 @@ const mediaCredits = [...allImages, ...allSounds].map((media) => {
     collectionTitle: sourceKey ? getSource(sourceKey)?.title : undefined,
   };
 });
+mediaCredits.push(...Object.values(regionImages).map(image => ({
+  id: image.fileName.replace(/\.[^.]+$/, ''),
+  credit: `${image.caption}: NASA/GSFC/Arizona State University`,
+  collectionTitle: 'Lunar Reconnaissance Orbiter Camera',
+})));
 
 export function createDataSourcesInput(): DataSourcesInput {
   return {

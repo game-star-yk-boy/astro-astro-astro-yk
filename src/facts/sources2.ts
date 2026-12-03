@@ -337,6 +337,7 @@ export const sources2: readonly Source[] = [
     ],
     "usedBy": [
       "radiation.artemis2Sensors",
+      "radiation.artemisSensors",
       "resources.radiation"
     ]
   },

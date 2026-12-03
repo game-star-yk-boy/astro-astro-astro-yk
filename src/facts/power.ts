@@ -207,7 +207,7 @@ export const power = {
   winterWarning: {
     id: "power.winterWarning",
     label: "one-study",
-    sources: ["SRC-R17A-15"],
+    sources: ["SRC-R19-2-09"],
     credit: "One NASA engineer's planning paper",
     young: "🥶 One NASA engineer says crews shouldn't stay at the pole during the dark winter spells. Too cold and too many batteries needed!",
     older: "One NASA rule of thumb: crews should not be at a polar base during the dark winter spells (heavy batteries or nuclear power needed; dangerous cold). This is one planning paper, not an Artemis rule."

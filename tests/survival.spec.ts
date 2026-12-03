@@ -5,6 +5,7 @@ import { power } from '../src/facts/power';
 import { regions } from '../src/data/chapter5/regions';
 import { chapter5Facts } from '../src/data/chapter5/facts';
 import { LABEL_WORDS } from '../src/facts/types';
+import { getSource } from '../src/facts/sources';
 
 test('the same choices produce the same saved game state in both age modes', async ({ browser }) => {
   test.setTimeout(90_000);
@@ -86,7 +87,7 @@ test('source catalog resolves a source displayed in the equator briefing', async
   await page.getByRole('button', { name: 'Near the equator', exact: true }).click();
   const item = page.locator('[data-fact-id="power.equatorNight"]');
   const sourceKey = power.equatorNight.sources[0];
-  await expect(item).toContainText(sourceKey);
+  await expect(item.locator('small a')).toHaveCount(power.equatorNight.sources.length);
   const source = await page.evaluate(async (key) => {
     const path = '/src/facts/sources.ts';
     const registry = await import(path);
@@ -94,6 +95,8 @@ test('source catalog resolves a source displayed in the equator briefing', async
   }, sourceKey);
   expect(source.key).toBe(sourceKey);
   expect(source.title).toBeTruthy();
+  await expect(item.locator('small a').first()).toHaveAttribute('href', source.url);
+  await expect(item).not.toContainText(sourceKey);
   await page.getByRole('button', { name: 'All missions' }).click();
   await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'menu');
 });
@@ -147,7 +150,7 @@ for (const age of ['7-9', '10-12'] as const) {
     await audit();
     await page.getByRole('button', { name: 'Start Storm alert' }).click();
     for (let day = 1; day <= 6; day++) {
-      await page.getByRole('combobox', { name: 'Make oxygen today (kg)' }).selectOption(day >= 5 ? '1' : '0');
+      await page.getByRole('combobox', { name: 'Oxygen to make today (kg)' }).selectOption(day >= 5 ? '1' : '0');
       await page.getByRole('button', { name: 'Rest', exact: true }).click();
       await audit();
     }
@@ -166,7 +169,8 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(page.getByRole('heading', { name: 'Where our data comes from' })).toBeVisible();
     await expect(page.getByText('This game was made by students, not by NASA.')).toBeVisible();
     await expect(page.locator('[data-source-key="SRC-006"] a')).toHaveAttribute('href', /DONKI/);
-    await expect(page.locator('[data-source-key="SRC-R17B-04"]')).toHaveCount(1);
+    await expect(page.locator('[data-source-key="SRC-R17B-04"] a')).toHaveAttribute('href', /^https:\/\//);
+    await expect(page.locator('#survival-site')).not.toContainText(/SRC-[A-Z0-9-]+/);
     await expect(page.locator('[data-fact-id="moonPlaces.malpertCliff"]')).toHaveCount(1);
     await expect(page.locator('[data-setting="baseUsePerDay"]')).toContainText('made up to make it playable');
     await expect(page.getByText(/Archived, not live:/)).toContainText('2024-05');
@@ -273,7 +277,7 @@ test('Storm alert planning and quiet challenge reach the debrief', async ({ page
   await page.getByRole('button', { name: 'Start Storm alert' }).click();
   for (let day = 1; day <= 6; day++) {
     await expect(page.getByText(`Day ${day} of 6. Shelter built.`)).toBeVisible();
-    await expect(page.getByLabel('How many kilograms of oxygen should we make today?')).toBeVisible();
+    await expect(page.getByText('How many kilograms of oxygen should we make today?')).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Oxygen to make today (kg)' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Oxygen to make today (kg)' }).selectOption(day >= 5 ? '1' : '0');
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
@@ -455,10 +459,15 @@ for (const age of ['7-9', '10-12'] as const) {
     await openMission(page, 'survival');
     await page.getByRole('button', { name: 'Near the equator', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Why look beyond the equator?' })).toBeVisible();
+    await expect(page.locator('.survival-equator-backdrop figcaption')).toHaveText(/Apollo 11.*NASA \/ Neil Armstrong/);
     for (const fact of [power.equatorNight, power.nightCold, power.batteriesForNight]) {
       const item = page.locator(`[data-fact-id="${fact.id}"]`);
       await expect(item.locator('p')).toHaveText(age === '7-9' ? fact.young : fact.older);
-      for (const source of fact.sources) await expect(item).toContainText(source);
+      const links = item.locator('small a');
+      await expect(links).toHaveCount(fact.sources.length);
+      for (const [index, sourceKey] of fact.sources.entries()) {
+        await expect(links.nth(index)).toHaveAttribute('href', getSource(sourceKey)!.url!);
+      }
     }
     await expect(page.getByText("NASA is looking at the south pole instead. Let's go there!", { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Choose a south pole region' })).toHaveCount(0);

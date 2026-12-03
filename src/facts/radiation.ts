@@ -309,10 +309,10 @@ export const radiation = {
         value: 6,
         unit: "sensors",
         label: "known",
-        sources: ["SRC-R14-05"],
+        sources: ["SRC-R14D-15"],
         credit: "NASA Artemis II (2026)",
         young: "Artemis II had 6 radiation sensors in the cabin, plus a personal one on every astronaut.",
-        older: "On Artemis II, 6 radiation sensors in the Orion cabin and a personal dosimeter on each astronaut watched the dose, with two alert levels: a caution at 10 mSv and a warning at 75 mSv."
+        older: "On Artemis II, 6 radiation sensors in the Orion cabin and a personal dosimeter on each astronaut watched the dose, with caution and shelter alert levels."
     },
     artemis2DosesNotOut: {
         id: "radiation.artemis2DosesNotOut",
