@@ -10,6 +10,8 @@ import type { TrainingChallenge } from './training';
 export type ReplayState = DarkState | StormState | ContactState | FoodState | IceState;
 export type ReplaySummary = Readonly<{ gauges: readonly { name: string; value: number; unit: string }[]; science: number }>;
 export type FairReplay = Readonly<{ state: ReplayState; summary: ReplaySummary; usedChoices: readonly TrainingChoice[]; fallbackDays: readonly number[]; seed: number }>;
+export type WhatIfFactor = 'energy' | 'radiation' | 'supplies';
+export type FactorComparison = Readonly<{ attempt: TrainingAttempt; day: number; choice: TrainingChoice; gauge: string; before: number; after: number }>;
 export const challengeActions: Readonly<Record<TrainingChallenge, readonly string[]>> = {
   'Into the dark': ['lab', 'moonwalk', 'rest'], 'Storm alert': ['lab', 'moonwalk', 'rest', 'build', 'shelter'],
   'Can you hear us?': ['lab', 'send', 'relay', 'rest'], 'Fresh food': ['lamps', 'rest'], 'Ice to air': ['dig', 'split', 'lab', 'rest'],
@@ -68,4 +70,37 @@ export function replayAttempt(attempt: TrainingAttempt, change?: Readonly<{ day:
     case 'Ice to air': { const s = state as IceState; summary = { gauges: [gauge('Air', s.air, 'kg'), gauge('Energy', s.energy, 'kWh'), gauge('Dose', s.dose, 'mSv')], science: s.science }; break; }
   }
   return { state, summary, usedChoices, fallbackDays, seed };
+}
+
+/** Find a one-decision replay that improves the selected resource, across any Survival challenge. */
+export function bestFactorComparison(attempts: readonly TrainingAttempt[], factor: WhatIfFactor): FactorComparison | null {
+  let bestImprovement: (FactorComparison & { improvement: number }) | null = null;
+  let strongestCounterfactual: (FactorComparison & { improvement: number }) | null = null;
+  for (const attempt of attempts) {
+    if (!attempt.choices.length) continue;
+    let original: FairReplay;
+    try { original = replayAttempt(attempt); } catch { continue; }
+    for (let day = 1; day <= attempt.choices.length; day++) {
+      for (const choice of alternatives(attempt, day)) {
+        let changed: FairReplay;
+        try { changed = replayAttempt(attempt, { day, choice }); } catch { continue; }
+        const originalGauges = original.summary.gauges;
+        const changedGauges = changed.summary.gauges;
+        const candidates = factor === 'energy' ? ['Energy'] : factor === 'radiation' ? ['Dose'] : ['Air', 'Water'];
+        for (const name of candidates) {
+          const before = originalGauges.find(gauge => gauge.name === name)?.value;
+          const after = changedGauges.find(gauge => gauge.name === name)?.value;
+          if (before === undefined || after === undefined) continue;
+          const improvement = factor === 'radiation' ? before - after : after - before;
+          const candidate = { attempt, day, choice, gauge: name, before, after, improvement };
+          if (improvement > (bestImprovement?.improvement ?? 0)) bestImprovement = candidate;
+          if (improvement < (strongestCounterfactual?.improvement ?? 0)) strongestCounterfactual = candidate;
+        }
+      }
+    }
+  }
+  const best = bestImprovement ?? strongestCounterfactual;
+  if (!best) return null;
+  const { improvement: _improvement, ...comparison } = best;
+  return comparison;
 }

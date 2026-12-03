@@ -2,9 +2,19 @@
   "downloadedAt": "2026-11-15",
   "sourceKeys": [
     "SRC-006",
-    "SRC-R17B-04"
+    "SRC-R17B-04",
+    "SRC-R17B-01"
   ],
   "noaaUrl": "https://www.ngdc.noaa.gov/stp/space-weather/interplanetary-data/solar-proton-events/archive/SEP%20page%20code.20241114.html",
+  "historicalSeps": [
+    { "id": "NOAA-1989-10-19", "start": "1989-10-19T13:10:00Z", "end": "1989-10-20T16:00:00Z", "peakFluxPfu": 42200, "level": "S4", "activeRegion": "5747", "location": "S27E10", "flare": "X13/4B", "sourceUrl": "https://www.ngdc.noaa.gov/stp/space-weather/interplanetary-data/solar-proton-events/archive/SEP%20page%20code.20250903.html" },
+    { "id": "NOAA-1991-03-23", "start": "1991-03-23T08:20:00Z", "end": "1991-03-24T03:50:00Z", "peakFluxPfu": 43500, "level": "S4", "activeRegion": "6555", "location": "S26E28", "flare": "X9/3B", "sourceUrl": "https://www.ngdc.noaa.gov/stp/space-weather/interplanetary-data/solar-proton-events/archive/SEP%20page%20code.20250903.html" },
+    { "id": "NOAA-2003-10-28", "start": "2003-10-28T12:15:00Z", "end": "2003-10-29T06:15:00Z", "peakFluxPfu": 29500, "level": "S4", "activeRegion": "10486", "location": "S16E08", "flare": "X17/4B", "sourceUrl": "https://www.ngdc.noaa.gov/stp/space-weather/interplanetary-data/solar-proton-events/archive/SEP%20page%20code.20250903.html" },
+    { "id": "NOAA-1989-10-22", "start": "1989-10-22T17:55:00Z", "end": "1989-10-23T07:15:00Z", "peakFluxPfu": 5330, "level": "S3", "activeRegion": "5747", "location": "S27W31", "flare": "X2/2B", "sourceUrl": "https://www.ngdc.noaa.gov/stp/space-weather/interplanetary-data/solar-proton-events/archive/SEP%20page%20code.20250903.html" },
+    { "id": "NOAA-1989-10-24", "start": "1989-10-24T18:25:00Z", "end": "1989-10-25T02:10:00Z", "peakFluxPfu": 2530, "level": "S3", "activeRegion": "5747", "location": "S33W61", "flare": "X5/3B", "sourceUrl": "https://www.ngdc.noaa.gov/stp/space-weather/interplanetary-data/solar-proton-events/archive/SEP%20page%20code.20250903.html" },
+    { "id": "NOAA-2003-10-29", "start": "2003-10-29T21:00:00Z", "end": "2003-10-30T19:35:00Z", "peakFluxPfu": 3300, "level": "S3", "activeRegion": "10486", "location": "S15W02", "flare": "X10/2B", "sourceUrl": "https://www.ngdc.noaa.gov/stp/space-weather/interplanetary-data/solar-proton-events/archive/SEP%20page%20code.20250903.html" },
+    { "id": "NOAA-2003-11-02", "start": "2003-11-02T17:35:00Z", "end": "2003-11-03T08:15:00Z", "peakFluxPfu": 1570, "level": "S3", "activeRegion": "10486", "location": "S14W56", "flare": "X8/2B", "sourceUrl": "https://www.ngdc.noaa.gov/stp/space-weather/interplanetary-data/solar-proton-events/archive/SEP%20page%20code.20250903.html" }
+  ],
   "months": [
     {
       "month": "2024-05",

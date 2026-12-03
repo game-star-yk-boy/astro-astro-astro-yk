@@ -21,7 +21,7 @@ import { linkEnergyProblem } from '../../rules/chapter5/log';
 import { findTurningPoint } from '../../rules/chapter5/turning-point';
 import { stormArchive, stormArchiveSchema } from '../../data/chapter5/storms';
 import { dailyDose, scheduleAlerts, stormImpact } from '../../rules/chapter5/storms';
-import { advanceStormAlert, prediction, startStormAlert, type Plan } from '../../rules/chapter5/storm-alert';
+import { advanceStormAlert, prediction, scheduleStormAlert, startStormAlert, type Plan } from '../../rules/chapter5/storm-alert';
 import { contactDays } from '../../data/chapter5/challenges/can-you-hear-us';
 import { advanceContact, contactWarning, startContact } from '../../rules/chapter5/can-you-hear-us';
 import { freshFood } from '../../data/chapter5/challenges/fresh-food';
@@ -30,9 +30,33 @@ import { iceToAir } from '../../data/chapter5/challenges/ice-to-air';
 import { advanceIceToAir, startIceToAir } from '../../rules/chapter5/ice-to-air';
 import { trainingOrder, initialTrainingProgress, finishChallenge, nextChallenge, bigConnections } from '../../rules/chapter5/training';
 import { bestTrainingChange } from '../../rules/chapter5/training-replay';
-import { alternatives, replayAttempt } from '../../rules/chapter5/what-if';
+import { alternatives, bestFactorComparison, replayAttempt } from '../../rules/chapter5/what-if';
+import { isMissionFailure } from '../../rules/chapter5/mission-result';
+
+describe('Mission result', () => {
+  it('marks unfinished missions and zero-science completions as failed', () => {
+    expect(isMissionFailure(false, 3)).toBe(true);
+    expect(isMissionFailure(true, 0)).toBe(true);
+    expect(isMissionFailure(true, 1)).toBe(false);
+  });
+});
 
 describe('Fair what-if replay', () => {
+  it('finds energy, radiation, and supply comparisons across Survival challenge attempts', () => {
+    const energyAttempt = { challenge: 'Into the dark' as const, region: 'haworth' as const, choices: Array.from({ length: 6 }, () => ({ action: 'lab', oxygen: 0 })) };
+    const suppliesAttempt = { challenge: 'Into the dark' as const, region: 'haworth' as const, choices: Array.from({ length: 6 }, () => ({ action: 'rest', oxygen: 0 })) };
+    const stormAttempt = { challenge: 'Storm alert' as const, region: 'haworth' as const, plan: { sun: 'quiet' as const, cargo: 'shelter' as const, region: 'haworth', seed: 42 }, choices: Array.from({ length: 6 }, () => ({ action: 'rest', oxygen: 0 })) };
+    const energy = bestFactorComparison([energyAttempt], 'energy');
+    const supplies = bestFactorComparison([suppliesAttempt], 'supplies');
+    const radiationChange = bestFactorComparison([stormAttempt], 'radiation');
+    expect(energy?.gauge).toBe('Energy');
+    expect(supplies?.gauge).toBe('Air');
+    expect(radiationChange?.gauge).toBe('Dose');
+    expect(radiationChange?.before).not.toBe(radiationChange?.after);
+    expect(energy?.attempt.challenge).toBe('Into the dark');
+    expect(supplies?.attempt.challenge).toBe('Into the dark');
+    expect(radiationChange?.attempt.challenge).toBe('Storm alert');
+  });
   it('changes only one choice while retaining the same seed and original history', () => {
     const attempt = { challenge: 'Into the dark' as const, region: 'haworth' as const, choices: [{ action: 'rest', oxygen: 0 }, { action: 'rest', oxygen: 0 }, { action: 'rest', oxygen: 0 }] };
     const original = replayAttempt(attempt);
@@ -181,6 +205,42 @@ describe('Can you hear us?', () => {
 
 describe('Storm alert planning and rules', () => {
   const plan: Plan = { sun: 'quiet', cargo: 'shelter', region: 'haworth', seed: 42 };
+  it('randomizes one or two forecasts, uses recorded storm levels, and caps actual storms at two', () => {
+    const schedules = Array.from({ length: 500 }, (_, index) => scheduleStormAlert(6, Math.imul(index, 2654435761) >>> 0));
+    const forecastEvents = schedules.map(alerts => [...new Map(alerts.map(alert => [alert.flareId, alert])).values()]);
+    const twoAlertRate = forecastEvents.filter(events => events.length === 2).length / schedules.length;
+    const twoAlertGames = forecastEvents.filter(events => events.length === 2);
+    expect(forecastEvents.every(events => events.length === 1 || events.length === 2)).toBe(true);
+    expect(twoAlertRate).toBeGreaterThanOrEqual(0.18);
+    expect(twoAlertRate).toBeLessThanOrEqual(0.22);
+    expect(twoAlertGames.every(events => events.every(event => event.kind === 'storm'))).toBe(true);
+    const scheduledHighLevelCounts = schedules.flat().filter(alert => alert.level === 'S4').length;
+    const scheduledKnownCounts = schedules.flat().filter(alert => alert.level !== null).length;
+    expect(scheduledHighLevelCounts / scheduledKnownCounts).toBeGreaterThan(0.6);
+    for (const alerts of schedules) {
+      expect(alerts.filter(alert => alert.kind === 'storm').length).toBeGreaterThanOrEqual(1);
+      expect(alerts.filter(alert => alert.kind === 'storm').length).toBeLessThanOrEqual(2);
+      expect(alerts.every(alert => alert.arrivalDay >= 1 && alert.arrivalDay <= 6)).toBe(true);
+      expect(alerts.every(alert => alert.warningDay === alert.arrivalDay - 1)).toBe(true);
+      expect(new Set(alerts.map(alert => alert.arrivalDay)).size).toBe(alerts.length);
+      expect(alerts.filter(alert => alert.kind === 'false-alarm').length).toBeLessThanOrEqual(1);
+      if (alerts.length === 1) expect(alerts[0].kind).toBe('storm');
+      for (const forecast of alerts) {
+        const archived = stormArchive.historicalSeps.find(event => event.id === forecast.flareId);
+        expect(archived).toBeDefined();
+        expect(forecast.level).toBe(archived?.level);
+        expect(archived?.peakFluxPfu).toBeGreaterThanOrEqual(1000);
+      }
+    }
+    expect(new Set(schedules.map(alerts => alerts.map(alert => alert.arrivalDay).join(','))).size).toBeGreaterThan(10);
+    for (let index = 0; index < 100; index++) {
+      const short = scheduleStormAlert(4, Math.imul(index, 2654435761) >>> 0);
+      expect(short.some(alert => alert.kind === 'storm')).toBe(true);
+      expect(short.every(alert => Number.isInteger(alert.arrivalDay) && alert.warningDay === alert.arrivalDay - 1)).toBe(true);
+      expect(short.length).toBeGreaterThanOrEqual(1);
+      expect(short.length).toBeLessThanOrEqual(2);
+    }
+  });
   it('calculates dose predictions from the chosen Sun and sets shelter cargo', () => {
     expect(prediction(plan)).toEqual({ cosmic: 5.4, maxStorm: 300, limit: 250 });
     expect(prediction({ ...plan, sun: 'busy' }).cosmic).toBeCloseTo(2.4);
@@ -189,7 +249,7 @@ describe('Storm alert planning and rules', () => {
   });
   it('finishes a careful quiet mission deterministically', () => {
     const play = () => {
-      let state = startStormAlert(plan);
+      let state = startStormAlert(plan, []);
       for (let day = 1; day <= 6; day++) state = advanceStormAlert(state, day >= 5 ? 1 : 0, 'rest');
       return state;
     };
@@ -199,29 +259,48 @@ describe('Storm alert planning and rules', () => {
   it('ends safely for a simulated S4 moonwalk without shelter', () => {
     const state = startStormAlert({ ...plan, cargo: 'science' }, [{ flareId: 'fixture', warningDay: 1, arrivalDay: 1, kind: 'storm', level: 'S4' }]);
     const result = advanceStormAlert(state, 0, 'moonwalk');
-    expect(result.stormDose).toBe(300);
+    expect(result.stormDose).toBe(330);
     expect(result.ending).toBe('Mission ended early, crew safe.');
+  });
+  it('delivers the forecast S2 storm on its day and records its sheltered dose', () => {
+    const alerts = [{ flareId: 'fixture', warningDay: 1, arrivalDay: 2, kind: 'storm' as const, level: 'S2' as const }];
+    const dayTwo = advanceStormAlert(startStormAlert(plan, alerts), 0, 'rest');
+    expect(dayTwo.stormDose).toBe(0);
+    const duringStorm = advanceStormAlert(dayTwo, 0, 'shelter');
+    expect(duringStorm.stormDose).toBe(10);
+    expect(duringStorm.lastMessage).toContain('S2 storm: 10 mSv');
+    expect(duringStorm.lastMessage).toContain('took shelter');
+    expect(advanceStormAlert(duringStorm, 0, 'rest').stormDose).toBe(10);
+  });
+  it('applies the full unshielded S2 hit and keeps storm dose cumulative', () => {
+    const alerts = [{ flareId: 'fixture', warningDay: 1, arrivalDay: 2, kind: 'storm' as const, level: 'S2' as const }];
+    const exposedPlan = { ...plan, cargo: 'science' as const };
+    const dayTwo = advanceStormAlert(startStormAlert(exposedPlan, alerts), 0, 'rest');
+    const duringStorm = advanceStormAlert(dayTwo, 0, 'rest');
+    expect(duringStorm.stormDose).toBe(20);
+    expect(duringStorm.lastMessage).toContain('S2 storm: 20 mSv');
+    expect(advanceStormAlert(duringStorm, 0, 'rest').stormDose).toBe(20);
   });
   it('summarizes multiple false alerts once instead of repeating the same message', () => {
     const alerts = [1, 2, 3, 4, 5].map(day => ({ flareId: `false-${day}`, warningDay: 1, arrivalDay: 1, kind: 'false-alarm' as const, level: null }));
     const result = advanceStormAlert(startStormAlert({ ...plan, cargo: 'science' }, alerts), 0, 'build');
-    expect(result.lastMessage.match(/no linked particle events/g)).toHaveLength(1);
-    expect(result.lastMessage).toContain('5 alerts had no linked particle events');
-    expect(result.lastMessage).not.toContain('An alert had no linked particle event');
+    expect(result.lastMessage.match(/false alarms/g)).toHaveLength(1);
+    expect(result.lastMessage).toContain('5 forecasts were false alarms');
+    expect(result.lastMessage).not.toContain('One forecast was a false alarm');
   });
   it('adds extra science for lab work and protects a built shelter on alert', () => {
     const alert = [{ flareId: 'fixture', warningDay: 1, arrivalDay: 1, kind: 'storm' as const, level: 'S4' as const }];
     expect(advanceStormAlert(startStormAlert(plan, alert), 0, 'shelter').stormDose).toBe(150);
     expect(advanceStormAlert(startStormAlert({ ...plan, cargo: 'science' }), 0, 'lab').science).toBe(2);
   });
-  it('finishes the busy archive when the crew shelters at each alert', () => {
+  it('finishes the busy challenge when the crew shelters on storm days', () => {
     let state = startStormAlert({ ...plan, sun: 'busy' });
     for (let day = 1; day <= 6; day++) {
-      const warned = state.alerts.some(alert => alert.warningDay === day || alert.arrivalDay === day);
-      state = advanceStormAlert(state, day >= 5 ? 1 : 0, warned ? 'shelter' : 'rest');
+      const stormToday = state.alerts.some(alert => alert.arrivalDay === day && alert.kind === 'storm');
+      state = advanceStormAlert(state, day >= 5 ? 1 : 0, stormToday ? 'shelter' : 'rest');
     }
     expect(state.ending).toBe('Challenge complete!');
-    expect(state.safetyPraise).toBe(true);
+    expect(state.alerts.filter(alert => alert.kind === 'storm')).toHaveLength(1);
   });
   it('uses the longer Mons Mouton walk-back estimate', () => {
     const alerts = [{ flareId: 'fixture', warningDay: 1, arrivalDay: 1, kind: 'storm' as const, level: 'S2' as const }];
@@ -249,10 +328,14 @@ describe('Archived solar events and storm rules', () => {
     expect(busy.seps.filter(sep => sep.level === 'unknown')).toHaveLength(12);
     expect(quiet.flares).toHaveLength(0);
     expect(quiet.seps).toHaveLength(0);
+    expect(stormArchive.historicalSeps).toHaveLength(7);
+    expect(stormArchive.historicalSeps.filter(event => event.level === 'S4').map(event => event.peakFluxPfu)).toEqual([42200, 43500, 29500]);
+    expect(stormArchive.historicalSeps.every(event => /^https:\/\//.test(event.sourceUrl))).toBe(true);
     expect(stormArchiveSchema.safeParse({ ...stormArchive, months: [{ ...busy, seps: [] }] }).success).toBe(false);
+    expect(stormArchiveSchema.safeParse({ ...stormArchive, historicalSeps: [{ ...stormArchive.historicalSeps[0], level: 'S3' }] }).success).toBe(false);
   });
   it('calculates sheltered and exposed doses and the moonwalk return', () => {
-    expect(stormImpact('S4', false, false)).toMatchObject({ dose: 270, ended: true });
+    expect(stormImpact('S4', false, false)).toMatchObject({ dose: 300, ended: true });
     expect(stormImpact('S4', true, false)).toMatchObject({ dose: 150, ended: false });
     expect(stormImpact('S4', true, true).dose).toBe(180);
     expect(stormImpact(null, false, false).dose).toBe(0);
@@ -543,7 +626,7 @@ describe('P16 data and balance', () => {
   it('ends the lazy space-weather plan safely when no oxygen is made', () => {
     let lazy = startStormAlert({ sun: 'quiet', cargo: 'shelter', region: 'haworth', seed: settings.stormChallengeSeed });
     while (!lazy.ended) lazy = advanceStormAlert(lazy, 0, 'rest');
-    expect(lazy.ending).toContain('flew home');
+    expect(lazy.ending).toMatch(/Mission ended early/);
   });
 });
 

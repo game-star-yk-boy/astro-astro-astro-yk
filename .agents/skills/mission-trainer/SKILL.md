@@ -11,6 +11,7 @@ Use this skill for code changes in this repository.
 - Keep each mission's gameplay inside its own `src/game/chapters/<id>.ts` file. The shared `catalog.ts`, `ChapterScene.ts`, and launcher provide the stable contract between branches. Edit those shared files only when the contract needs to change.
 - All seven missions must remain directly selectable from the main screen, without unlock requirements.
 - Every code addition or change requires meaningful unit tests and Playwright integration tests using Chromium. Cover the resulting player behavior and scene transitions, including keyboard access where relevant.
+- Whenever you add a source link for game data, also add that source and link to the main screen's “Where our data comes from” page under the correct category.
 - Run `npm run test` (type check, Vitest, Playwright Chromium) and fix failures before finishing. Use `npm run build-nolog` when checking the production bundle.
 
 ## Chapter ownership

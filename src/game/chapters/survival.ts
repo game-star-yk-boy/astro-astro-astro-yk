@@ -15,10 +15,9 @@ import { renderSidebar } from './survival/sidebar';
 import type { DecisionLogEntry } from '../../rules/chapter5/log';
 import { findTurningPoint } from '../../rules/chapter5/turning-point';
 import { stormAlert } from '../../data/chapter5/challenges/storm-alert';
+import { stormArchive } from '../../data/chapter5/storms';
 import { advanceStormAlert, prediction, startStormAlert, type Cargo, type Sun, type StormAction } from '../../rules/chapter5/storm-alert';
 import { settings } from '../../data/chapter5/settings';
-import { archiveLabel } from '../../rules/chapter5/storms';
-import { stormArchive } from '../../data/chapter5/storms';
 import { canYouHearUs, contactDays } from '../../data/chapter5/challenges/can-you-hear-us';
 import { advanceContact, contactWarning, startContact, type ContactAction } from '../../rules/chapter5/can-you-hear-us';
 import { freshFood } from '../../data/chapter5/challenges/fresh-food';
@@ -27,7 +26,8 @@ import { iceToAir } from '../../data/chapter5/challenges/ice-to-air';
 import { advanceIceToAir, startIceToAir, type IceAction } from '../../rules/chapter5/ice-to-air';
 import { trainingOrder, trainingStorageKey, initialTrainingProgress, finishChallenge, nextChallenge, bigConnections, type TrainingEntry, type TrainingChallenge, type TrainingProgress } from '../../rules/chapter5/training';
 import { bestTrainingChange, type TrainingAttempt, type TrainingChoice } from '../../rules/chapter5/training-replay';
-import { alternatives, replayAttempt } from '../../rules/chapter5/what-if';
+import { alternatives, bestFactorComparison, replayAttempt, type WhatIfFactor } from '../../rules/chapter5/what-if';
+import { isMissionFailure } from '../../rules/chapter5/mission-result';
 import { gaugeModel } from '../../rules/chapter5/gauges';
 import type { ResourceId } from '../../data/chapter5/gauges';
 import './survival/site.css';
@@ -64,6 +64,13 @@ export class SurvivalScene extends ChapterScene {
       const element = document.createElement('p');
       element.textContent = text;
       panel.append(element);
+    };
+    const missionFailedBanner = (host: HTMLElement = panel) => {
+      const title = document.createElement('h2');
+      title.className = 'survival-mission-failed';
+      title.setAttribute('aria-live', 'polite');
+      title.textContent = 'MISSION FAILED';
+      host.append(title);
     };
     const appendSourceLinks = (container: HTMLElement, keys: readonly string[]) => {
       container.append('Sources: ');
@@ -221,12 +228,35 @@ export class SurvivalScene extends ChapterScene {
       paragraph(turning ? `★ Your turning point: ${turning.challenge}, day ${turning.day}. You could try ${turning.choice.action}${turning.choice.oxygen ? ` and ${turning.choice.oxygen} kg oxygen` : ''}.` : '★ You did well! No single change improved the recorded training.');
       const connections = bigConnections(entries);
       const older = getPlayerProfile().ageRange === '10-12';
-      if (older && entries.length) {
-        const first = entries[0];
-        paragraph(`What do you think happened to energy after your day ${first.day} choice in ${first.challenge}?`);
-        const answer = document.createElement('p'); answer.hidden = true; answer.textContent = `Your recorded result: ${first.changes}`;
-        for (const symbol of ['🔋', '🌡️', '🌀']) button(symbol, () => { answer.hidden = false; });
-        panel.append(answer);
+      if (entries.length) {
+        paragraph(older
+          ? 'What do you think changed your mission? Pick a resource to compare one different choice across your challenges.'
+          : 'What changed your mission? Pick a resource and see how a different choice could change it.');
+        const comparisons = document.createElement('section');
+        comparisons.setAttribute('aria-label', 'Mission impact comparison');
+        const factors: readonly { factor: WhatIfFactor; label: string }[] = [
+          { factor: 'energy', label: '🔋 What if I saved more energy?' },
+          { factor: 'radiation', label: '☢️ What if I reduced radiation?' },
+          { factor: 'supplies', label: '🫧 What if I saved oxygen or water?' },
+        ];
+        for (const { factor, label } of factors) {
+          button(label, () => {
+            comparisons.replaceChildren();
+            const comparison = bestFactorComparison(attempts, factor);
+            if (!comparison) {
+              const note = document.createElement('p');
+              note.textContent = 'Your recorded choices did not include a different action that improved this resource.';
+              comparisons.append(note);
+              return;
+            }
+            const unit = comparison.gauge === 'Energy' ? 'kWh' : comparison.gauge === 'Dose' ? 'mSv' : comparison.gauge === 'Air' ? 'kg' : 'litres';
+            const intro = document.createElement('p');
+            intro.textContent = `${comparison.attempt.challenge}, Day ${comparison.day}: compare ${comparison.gauge} after the choice you made (${comparison.before} ${unit}) with one different choice.`;
+            comparisons.append(intro);
+            showWhatIf(comparisons, comparison.attempt, comparison.day, comparison.choice);
+          });
+        }
+        panel.append(comparisons);
       }
       for (const text of older ? connections : connections.slice(0, 1)) paragraph(text);
       button('Where our data comes from', showDataScreen);
@@ -292,7 +322,8 @@ export class SurvivalScene extends ChapterScene {
           column.append(science); columns.append(column);
         }
         results.append(columns);
-        const fair = document.createElement('p'); fair.textContent = `Same storms, same dark spell. Only Day ${day} changed.`; results.append(fair);
+        const context = attempt.challenge === 'Into the dark' ? 'Same light pattern' : attempt.challenge === 'Storm alert' ? 'Same storm schedule' : 'Same starting conditions';
+        const fair = document.createElement('p'); fair.textContent = `${context}. Only the Day ${day} choice changed.`; results.append(fair);
         if (changed.fallbackDays.length) { const note = document.createElement('p'); note.textContent = `Rest replaced an unavailable later choice on day${changed.fallbackDays.length > 1 ? 's' : ''} ${changed.fallbackDays.join(', ')}.`; results.append(note); }
         if (changed.usedChoices.length < attempt.choices.length) { const note = document.createElement('p'); note.textContent = 'The replay ended early, so there were no later choices to play.'; results.append(note); }
         const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = `Try it for real from Day ${day}`;
@@ -303,6 +334,8 @@ export class SurvivalScene extends ChapterScene {
     const appendCommonDebrief = () => {
       if (!currentAttempt) return;
       const attempt = currentAttempt;
+      const title = document.createElement('h2'); title.textContent = 'Challenge debrief'; panel.append(title);
+      const summary = document.createElement('h3'); summary.textContent = 'A choice to try next time'; panel.append(summary);
       const turning = bestTrainingChange([attempt]);
       paragraph(turning ? `★ Day ${turning.day}: try ${turning.choice.action}${turning.choice.oxygen ? ` and ${turning.choice.oxygen} kg oxygen` : ''}.` : '★ You did well! No single change improved this challenge.');
       if (getPlayerProfile().ageRange !== '10-12' && turning) showWhatIf(panel, attempt, turning.day, turning.choice);
@@ -374,11 +407,13 @@ export class SurvivalScene extends ChapterScene {
           list.append(science);
           content.append(list);
           if (result.ending) {
+            const failed = isMissionFailure(result.ending === 'complete', challengeState.science);
+            if (failed) missionFailedBanner(content);
             addText('h2', result.ending === 'air'
               ? 'Mission ended early: the crew flew home before the air ran out.'
               : result.ending === 'energy'
                 ? 'Mission ended early: the base ran out of energy, and the crew flew home safely.'
-                : 'Challenge complete!');
+                : failed ? 'The crew returned safely, but earned no science points.' : 'Challenge complete!');
             if (result.endingBecause) addText('p', result.endingBecause);
             addText('p', `Science reached: ${challengeState.science} of ${intoTheDark.scienceGoal} points.`);
             addText('h2', 'Challenge debrief');
@@ -529,14 +564,17 @@ export class SurvivalScene extends ChapterScene {
         const plan = pendingBranch?.attempt.plan ?? { sun, cargo, region: this.state.chosenRegion ?? 'haworth', seed: settings.stormChallengeSeed };
         const estimate = prediction(plan);
         paragraph(`Predicted cosmic rays: ${estimate.cosmic} mSv. An unshielded storm could be anywhere from 0 to ${estimate.maxStorm} mSv (game estimate); nobody can predict storms. A moonwalk can add more. Single-storm line: ${estimate.limit} mSv.`);
-        paragraph(archiveLabel(sun === 'busy' ? '2024-05' : '2019-12'));
+        const stormSourceNote = document.createElement('p');
+        stormSourceNote.append('Storm timing and duration are randomized for training. Storm strengths use real NOAA records; this is not a forecast. ');
+        appendSourceLinks(stormSourceNote, stormArchive.sourceKeys);
+        panel.append(stormSourceNote);
         panel.append(factElement('radiation.watershield'));
         panel.append(factElement(sun === 'busy' ? 'radiation.doseBusySun' : 'radiation.doseQuietSun'));
-        paragraph(`Archive source references: ${stormArchive.sourceKeys.join(', ')}.`);
         if (plan.region === 'mons-mouton') paragraph(getPlayerProfile().ageRange === '10-12' ? 'Mons Mouton has challenging ground, so in this training the walk back adds 20% of the storm dose instead of 10%.' : 'Mons Mouton has rough ground. The longer walk back adds more radiation.');
         const start = button('Start Storm alert', () => {
-          const resumed = beginAttempt('Storm alert', plan);
-          let state = resumed ? resumed as ReturnType<typeof startStormAlert> : startStormAlert(plan);
+          const runPlan = pendingBranch?.attempt.plan ?? { ...plan, seed: Math.floor(Math.random() * 0x1_0000_0000) };
+          const resumed = beginAttempt('Storm alert', runPlan);
+          let state = resumed ? resumed as ReturnType<typeof startStormAlert> : startStormAlert(runPlan);
           const renderDay = () => {
             heading('Storm alert');
             progressStrip('Storm alert'); appendTrainingLog();
@@ -547,10 +585,14 @@ export class SurvivalScene extends ChapterScene {
               dose: { value: state.stormDose, capacity: stormAlert.stormLimit },
             }, state.science, getPlayerProfile().ageRange, settings.crewCount);
             panel.append(host);
-            paragraph(`Storm gauge: ${state.stormDose} mSv (game estimate) · Single-storm line: ${stormAlert.stormLimit} mSv · Total this mission: ${state.totalDose} mSv.`);
+            paragraph(`Storm gauge: ${state.stormDose} mSv cumulative (game estimate) · Single-storm line: ${stormAlert.stormLimit} mSv · Total this mission: ${state.totalDose} mSv.`);
             if (state.lastMessage) paragraph(state.lastMessage);
             if (state.ended) {
-              paragraph(state.ending ?? '');
+              const failed = isMissionFailure(state.ending === 'Challenge complete!', state.science);
+              if (failed) missionFailedBanner();
+              paragraph(state.ending === 'Challenge complete!' && state.science === 0
+                ? 'The crew returned safely, but earned no science points.'
+                : state.ending ?? '');
               paragraph(`Debrief: planned cosmic dose ${estimate.cosmic} mSv; simulated dose ${state.totalDose} mSv because daily cosmic rays and estimated storm doses accumulated.${state.unknownDose ? ' Some event doses were unknown, so the total is incomplete.' : ''}`);
               if (state.safetyPraise) paragraph('With the information you had, keeping the crew safe was a smart choice. It cost one day of science.');
               appendCommonDebrief();
@@ -560,8 +602,12 @@ export class SurvivalScene extends ChapterScene {
             const day = state.base.day;
             paragraph(`Day ${day} of ${stormAlert.lengthDays}. Shelter ${state.built ? 'built' : 'not built'}.`);
             paragraph('Building a shelter stacks water bags around the bunks and costs the day’s science. Taking shelter also costs the day’s science.');
-            const warnings = state.alerts.filter(alert => alert.warningDay === day || alert.arrivalDay === day);
-            if (warnings.length) paragraph('Space weather alert: an event may arrive today or tomorrow.');
+            const warnings = state.alerts.filter(alert => alert.arrivalDay === day);
+            const forecastEvents = new Map(state.alerts.filter(alert => alert.warningDay === day).map(alert => [alert.flareId, alert]));
+            for (const forecast of forecastEvents.values()) {
+              paragraph(`Space weather alert: ${forecast.level ?? 'solar'} storm expected tomorrow.`);
+            }
+            if (warnings.some(alert => alert.kind === 'storm')) paragraph('A space weather storm is happening today.');
             const oxygenChoiceLabel = document.createElement('label');
             oxygenChoiceLabel.htmlFor = 'storm-oxygen-choice';
             oxygenChoiceLabel.textContent = 'How many kilograms of oxygen should we make today?';
@@ -576,7 +622,7 @@ export class SurvivalScene extends ChapterScene {
             const actions: { id: StormAction; title: string }[] = [
               { id: 'lab', title: 'Lab science' }, { id: 'moonwalk', title: 'Moonwalk for science' }, { id: 'rest', title: 'Rest' },
               ...(!state.built ? [{ id: 'build' as const, title: 'Build the shelter' }] : []),
-              ...(warnings.length ? [{ id: 'shelter' as const, title: 'Take shelter' }] : []),
+              ...(warnings.some(alert => alert.kind === 'storm') ? [{ id: 'shelter' as const, title: 'Take shelter' }] : []),
             ];
             for (const action of actions) {
               const changes: Record<StormAction, readonly string[]> = {
@@ -625,7 +671,11 @@ export class SurvivalScene extends ChapterScene {
         panel.append(sidebar);
         if (state.message) paragraph(state.message);
         if (state.ended) {
-          paragraph(state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
+          const failed = isMissionFailure(state.ending === 'complete', state.sent);
+          if (failed) missionFailedBanner();
+          paragraph(state.ending === 'complete' && state.sent === 0
+            ? 'The crew returned safely, but no science data reached Earth.'
+            : state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
           paragraph(`Data sent to Earth: ${state.sent}. ${state.sent === 0 ? 'Your science stayed on the Moon.' : state.sent >= settings.scienceGoal ? 'Science goal reached!' : 'Some science did not reach Earth.'}`);
           if (state.unknownDose) paragraph('Some particle-event doses were unknown, so the dose total is incomplete.');
           appendCommonDebrief();
@@ -673,7 +723,11 @@ export class SurvivalScene extends ChapterScene {
         panel.append(sidebar);
         if (state.message) paragraph(getPlayerProfile().ageRange === '10-12' ? state.message : 'Your choices changed the food, water and energy supplies. Check the bars.');
         if (state.ending) {
-          paragraph(state.ending === 'complete' ? 'Challenge complete!' : state.ending === 'food' ? 'Mission ended early: the crew flew home safely before the food ran out.' : `Mission ended early: the crew flew home safely because ${state.ending} ran low.`);
+          const failed = isMissionFailure(state.ending === 'complete', state.science);
+          if (failed) missionFailedBanner();
+          paragraph(state.ending === 'complete' && state.science === 0
+            ? 'The crew finished the challenge but earned no science points.'
+            : state.ending === 'complete' ? 'Challenge complete!' : state.ending === 'food' ? 'Mission ended early: the crew flew home safely before the food ran out.' : `Mission ended early: the crew flew home safely because ${state.ending} ran low.`);
           paragraph(`Debrief: the plants grew ${Number((state.freshGrown * 1000).toFixed(1))} g, while the crew used ${state.crewAte} kg of packed food, because the small plant box produces only a little food for the energy it uses.`);
           if (getPlayerProfile().ageRange === '10-12') panel.append(factElement('food.cropAreaFullDiet'));
           appendCommonDebrief();
@@ -719,7 +773,11 @@ export class SurvivalScene extends ChapterScene {
         panel.append(sidebar);
         if (state.message) paragraph(state.message);
         if (state.ending) {
-          paragraph(state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
+          const failed = isMissionFailure(state.ending === 'complete', state.science);
+          if (failed) missionFailedBanner();
+          paragraph(state.ending === 'complete' && state.science === 0
+            ? 'The crew finished the challenge but earned no science points.'
+            : state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
           if (state.unknownDose) paragraph('Some event doses were unknown, so the dose total is incomplete.');
           appendCommonDebrief();
           button('Back to challenges', showChallenges);

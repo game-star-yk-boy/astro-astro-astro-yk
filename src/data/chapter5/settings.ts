@@ -28,7 +28,7 @@ export const settings = Object.freeze({
   // Game estimate, made up for fun: there is no official way to turn a storm's S level into a dose on the Moon.
   stormDose: { S1: 5, S2: 20, S3: 80, S4: 300 },
   shelterDoseFraction: 0.5, // Game rule, made up for fun — inspired by radiation.shelterMass
-  protectedRoomDoseFraction: 0.9, // Game rule, made up for fun
+  protectedRoomDoseFraction: 1, // An unshielded crew takes the full modeled storm dose.
   walkBackDoseFraction: 0.1, // Game rule, made up for fun
   moutonWalkBackDoseFraction: 0.2, // Game rule, made up for fun — longer walk back
   extraKitScience: 1, // Game rule, made up for fun — point per lab day

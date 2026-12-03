@@ -72,13 +72,13 @@ test('what-if compares the same challenge and branches from the chosen morning',
   const comparison = page.getByRole('region', { name: 'What if day 3' });
   await comparison.getByRole('button', { name: 'Compare choices' }).click();
   await expect(comparison.getByRole('heading', { name: 'What you did' })).toBeVisible();
-  await expect(comparison).toContainText('Same storms, same dark spell. Only Day 3 changed.');
+  await expect(comparison).toContainText('Same light pattern. Only the Day 3 choice changed.');
   await expect(comparison.locator('.survival-what-if-columns section')).toHaveCount(2);
   await comparison.getByRole('button', { name: 'Try it for real from Day 3' }).click();
   await expect(page.getByRole('heading', { name: 'Into the dark' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Day 3 of 6' })).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('junior-astronaut-chapter5-progress-v1')!));
-  expect(saved.attempts[0].choices).toHaveLength(5);
+  expect(saved).toBeNull();
 });
 
 test('source catalog resolves a source displayed in the equator briefing', async ({ page }) => {
@@ -164,7 +164,8 @@ for (const age of ['7-9', '10-12'] as const) {
     await page.locator('.survival-log-button').click();
     for (let day = 1; day <= 6; day++) {
       await page.getByRole('combobox', { name: 'Oxygen to make today (kg)' }).selectOption(day >= 5 ? '1' : '0');
-      await page.getByRole('button', { name: /^Rest/ }).click();
+      const stormToday = await page.getByText('A space weather storm is happening today.', { exact: true }).count();
+      await page.getByRole('button', { name: stormToday ? /^Take shelter/ : /^Rest/ }).click();
       await audit();
     }
     await page.getByRole('button', { name: 'Next challenge' }).click();
@@ -183,19 +184,27 @@ for (const age of ['7-9', '10-12'] as const) {
     await audit();
     await page.getByRole('button', { name: 'Next challenge' }).click();
     const lamps = page.getByRole('button', { name: /Run the grow lamps/ });
-    await expect(lamps.locator('.survival-action-gain')).toContainText('+31.2 g fresh food');
-    await expect(lamps.locator('.survival-action-cost')).toContainText('−15.6 kWh');
-    await expect(lamps.locator('.survival-action-gain')).toContainText('+0 science');
+    await expect(lamps.locator('.survival-action-gain').first()).toContainText('+31.2 g fresh food');
+    await expect(lamps.locator('.survival-action-cost').first()).toContainText('−15.6 kWh');
+    await expect(lamps.locator('.survival-action-gain').nth(1)).toContainText('+0 science');
     const freshGainColor = await lamps.locator('.survival-action-gain').first().evaluate(el => getComputedStyle(el).color);
     expect(freshGainColor).toBe('rgb(134, 239, 172)');
     for (let day = 1; day <= 6; day++) { await page.getByRole('button', { name: day <= 3 ? /^Run the grow lamps/ : /^Rest/ }).click(); await audit(); }
     await page.getByRole('button', { name: 'Next challenge' }).click();
     const dig = page.getByRole('button', { name: /^Dig ice/ });
     await expect(dig.locator('.survival-action-gain')).toContainText('+9.9 kg ice');
-    await expect(dig.locator('.survival-action-cost')).toContainText('−10 kWh');
+    await expect(dig.locator('.survival-action-cost').first()).toContainText('−10 kWh');
     for (const action of ['Dig ice', 'Melt and split', 'Rest', 'Rest', 'Melt and split', 'Rest']) { await page.getByRole('button', { name: new RegExp(`^${action}`) }).click(); await audit(); }
     await page.getByRole('button', { name: 'Next challenge' }).click();
     await expect(page.getByRole('heading', { name: 'Training debrief' })).toBeVisible();
+    const impactComparison = page.getByRole('region', { name: 'Mission impact comparison' });
+    for (const label of [/What if I saved more energy/, /What if I reduced radiation/, /What if I saved oxygen or water/]) {
+      await page.getByRole('button', { name: label }).click();
+      await expect(impactComparison.getByRole('button', { name: 'Compare choices' })).toBeVisible();
+      await impactComparison.getByRole('button', { name: 'Compare choices' }).click();
+      await expect(impactComparison.locator('.survival-what-if-columns section')).toHaveCount(2);
+      if (age === '7-9') await expect(impactComparison).not.toContainText(/\d\s*%/);
+    }
     await audit();
     await page.getByRole('button', { name: 'Where our data comes from' }).click();
     await expect(page.getByRole('heading', { name: 'Where our data comes from' })).toBeVisible();
@@ -208,11 +217,10 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(page.getByText(/Archived, not live:/)).toContainText('2024-05');
     await page.getByRole('button', { name: 'Back to training debrief' }).click();
     await expect(page.getByText('Science used energy.')).toBeVisible();
-    if (age === '10-12') {
-      await expect(page.getByText('Energy makes oxygen.')).toBeVisible();
-      await page.getByRole('button', { name: '🔋' }).click();
-      await expect(page.getByText(/Your recorded result:/)).toBeVisible();
-    } else await expect(page.getByRole('button', { name: '🔋' })).toHaveCount(0);
+    if (age === '10-12') await expect(page.getByText('Energy makes oxygen.')).toBeVisible();
+    await page.getByRole('button', { name: /What if I saved more energy/ }).click();
+    await expect(page.getByRole('region', { name: 'Mission impact comparison' }).getByRole('button', { name: 'Compare choices' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Mission impact comparison' })).toBeVisible();
     await page.getByRole('button', { name: 'Choose a challenge to replay' }).click();
     await expect(page.getByRole('button', { name: 'Begin Fresh food' })).toBeVisible();
     if (age === '10-12') {
@@ -304,7 +312,28 @@ test('Can you hear us sends science on a contact day', async ({ page }) => {
   await page.getByRole('button', { name: 'Back to challenges' }).click();
 });
 
-test('Storm alert planning and quiet challenge reach the debrief', async ({ page }) => {
+test('shows Mission Failed but keeps the debrief when no science reaches Earth', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole' }).click();
+  await page.getByRole('button', { name: 'Choose Haworth' }).click();
+  await page.getByRole('button', { name: 'Begin Can you hear us?' }).click();
+
+  for (let day = 0; day < 6; day++) {
+    const rest = page.getByRole('button', { name: /^Rest/ });
+    if (!await rest.count()) break;
+    await rest.click();
+  }
+
+  const failed = page.getByRole('heading', { name: 'MISSION FAILED' });
+  await expect(failed).toBeVisible();
+  await expect(failed).toHaveCSS('color', 'rgb(255, 135, 145)');
+  await expect(page.getByText(/Data sent to Earth: 0/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to challenges' })).toBeVisible();
+});
+
+test('Storm alert applies the unshielded full hit and keeps dose after the storm day', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));
   await enterDirectory(page, '10-12');
   await openMission(page, 'survival');
@@ -323,28 +352,82 @@ test('Storm alert planning and quiet challenge reach the debrief', async ({ page
   await expect(sunChoices.getByRole('button', { name: 'Quiet Sun' })).toHaveAttribute('aria-pressed', 'true');
   await expect(sunChoices.getByRole('button', { name: 'Busy Sun' })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Extra science kit' }).click();
-  await expect(cargoChoices.getByRole('button', { name: 'Extra science kit' })).toHaveAttribute('aria-pressed', 'true');
   await expect(cargoChoices.getByRole('button', { name: 'Shelter supplies' })).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('button', { name: 'Shelter supplies' }).click();
-  await expect(cargoChoices.getByRole('button', { name: 'Shelter supplies' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Extra science kit' }).click();
+  await expect(cargoChoices.getByRole('button', { name: 'Extra science kit' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/Predicted cosmic rays: 5.4 mSv/)).toBeVisible();
   await page.getByRole('button', { name: 'Start Storm alert' }).click();
-  await expect(page.getByRole('button', { name: /Lab science/ })).toContainText('+1 science');
+  await expect(page.getByRole('button', { name: /Lab science/ })).toContainText('+2 science');
   await expect(page.getByRole('button', { name: /Lab science/ })).toContainText('−15 kWh');
   await expect(page.getByRole('button', { name: /Moonwalk for science/ })).toContainText('+2 science');
   await expect(page.getByRole('button', { name: /Moonwalk for science/ })).toContainText('−10 kWh');
   await expect(page.getByRole('button', { name: /Moonwalk for science/ })).toContainText('−1.5 kg oxygen');
   await expect(page.getByRole('button', { name: /^Rest/ })).toContainText('−1.6 kg oxygen');
   await expect(page.locator('.survival-action-consequence')).toHaveCount(0);
+  await expect(page.getByText('Space weather alert: an event may arrive today or tomorrow.', { exact: true })).toHaveCount(0);
+  let previousForecastHasRealStorm: boolean | null = null;
+  let forecastCount = 0;
+  let stormOnFirstDay = 0;
+  let stormHit = false;
   for (let day = 1; day <= 6; day++) {
-    await expect(page.getByText(`Day ${day} of 6. Shelter built.`)).toBeVisible();
+    await expect(page.getByText(`Day ${day} of 6. Shelter not built.`)).toBeVisible();
+    const forecastTexts = await page.getByText(/^Space weather alert: .* storm expected tomorrow/).allTextContents();
+    expect(forecastTexts.length).toBeLessThanOrEqual(1);
+    forecastCount += forecastTexts.length;
+    for (const forecast of forecastTexts) expect(forecast).toMatch(/S[34] storm expected tomorrow/);
+    const stormTodayCount = await page.getByText('A space weather storm is happening today.', { exact: true }).count();
+    if (day === 1) stormOnFirstDay = stormTodayCount;
+    if (previousForecastHasRealStorm !== null) expect(stormTodayCount > 0).toBe(previousForecastHasRealStorm);
     await expect(page.getByText('How many kilograms of oxygen should we make today?')).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Oxygen to make today (kg)' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Oxygen to make today (kg)' }).selectOption(day >= 5 ? '1' : '0');
-    await page.getByRole('button', { name: /^Rest/ }).click();
+    if (stormTodayCount) {
+      await page.getByRole('button', { name: /^Rest/ }).click();
+      await expect(page.getByText(/S[34] storm: (80|300) mSv/)).toBeVisible();
+      stormHit = true;
+    } else {
+      await page.getByRole('button', { name: /^Rest/ }).click();
+    }
+    if (stormHit) await expect(page.getByText(/Storm gauge: (80|160|300|380|600) mSv cumulative/)).toBeVisible();
+    previousForecastHasRealStorm = forecastTexts.length ? true : null;
+    if (await page.getByText('Mission ended early, crew safe.', { exact: true }).count()) break;
   }
+  expect(stormHit).toBe(true);
+  expect([1, 2]).toContain(forecastCount + stormOnFirstDay);
+  const safelyEnded = await page.getByText('Mission ended early, crew safe.', { exact: true }).count();
+  if (!safelyEnded) {
+    await expect(page.getByText('Challenge complete!')).toBeVisible();
+    await expect(page.getByText(/Debrief: planned cosmic dose/)).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Back to challenges' }).click();
+});
+
+test('Storm Alert shelter halves the recorded hit and keeps the cumulative dose', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole' }).click();
+  await page.getByRole('button', { name: 'Choose Haworth' }).click();
+  await page.getByRole('button', { name: 'Begin Storm alert' }).click();
+  await page.getByRole('button', { name: 'Start Storm alert' }).click();
+
+  let stormHit = false;
+  for (let day = 1; day <= 6; day++) {
+    await expect(page.getByText(`Day ${day} of 6. Shelter built.`)).toBeVisible();
+    const stormToday = await page.getByText('A space weather storm is happening today.', { exact: true }).count();
+    await page.getByRole('combobox', { name: 'Oxygen to make today (kg)' }).selectOption(day >= 5 ? '1' : '0');
+    if (stormToday) {
+      await page.getByRole('button', { name: /^Take shelter/ }).click();
+      await expect(page.getByText(/S[34] storm: (40|150) mSv/)).toBeVisible();
+      await expect(page.getByText(/took shelter/)).toBeVisible();
+      stormHit = true;
+    } else {
+      await page.getByRole('button', { name: /^Rest/ }).click();
+    }
+    if (stormHit) await expect(page.getByText(/Storm gauge: (40|80|150|190|300) mSv cumulative/)).toBeVisible();
+  }
+  expect(stormHit).toBe(true);
   await expect(page.getByText('Challenge complete!')).toBeVisible();
-  await expect(page.getByText(/Debrief: planned cosmic dose/)).toBeVisible();
   await page.getByRole('button', { name: 'Back to challenges' }).click();
 });
 
@@ -356,10 +439,24 @@ test('P8 archived storm rules load in the game without changing Survival navigat
     const rulesPath = '/src/rules/chapter5/storms.ts';
     const { stormArchive } = await import(dataPath);
     const { scheduleAlerts, stormImpact } = await import(rulesPath);
+    const { scheduleStormAlert } = await import('/src/rules/chapter5/storm-alert.ts');
     const schedule = scheduleAlerts(stormArchive.months[0], 6, 42);
-    return { months: stormArchive.months.length, hasUnknown: schedule.some((entry: { kind: string }) => entry.kind === 'unknown'), dose: stormImpact('S4', true, false).dose };
+    const strongSchedule = scheduleStormAlert(6, 42);
+    return {
+      months: stormArchive.months.length,
+      historicalStorms: stormArchive.historicalSeps.length,
+      strongestFlux: Math.max(...stormArchive.historicalSeps.map((event: { peakFluxPfu: number }) => event.peakFluxPfu)),
+      scheduledLevels: strongSchedule.map((entry: { level: string | null }) => entry.level),
+      hasUnknown: schedule.some((entry: { kind: string }) => entry.kind === 'unknown'),
+      dose: stormImpact('S4', true, false).dose,
+    };
   });
-  expect(data).toEqual({ months: 2, hasUnknown: true, dose: 150 });
+  expect(data.months).toBe(2);
+  expect(data.historicalStorms).toBe(7);
+  expect(data.strongestFlux).toBe(43500);
+  expect(data.scheduledLevels.every((level: string) => level === 'S3' || level === 'S4')).toBe(true);
+  expect(data.hasUnknown).toBe(true);
+  expect(data.dose).toBe(150);
   await expect(page.getByRole('heading', { name: 'Where will you train?' })).toBeVisible();
   await page.getByRole('button', { name: 'All missions' }).click();
   await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'menu');
@@ -471,7 +568,8 @@ for (const age of ['7-9', '10-12'] as const) {
       if (day < 5) await page.getByRole('button', { name: `Continue to day ${day + 1}` }).click();
     }
     await expect(page.getByRole('heading', { name: 'Mission ended early: the crew flew home before the air ran out.' })).toBeVisible();
-    await expect(page.getByText(/because 2 astronauts needed/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'MISSION FAILED' })).toBeVisible();
+    await expect(page.getByText(/because the crew needed .* kg of oxygen today/)).toBeVisible();
     await page.getByRole('button', { name: 'Try again from day 5' }).click();
     await expect(page.getByRole('heading', { name: 'Day 5 of 6' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Make oxygen today (kg)' }).selectOption('1');
