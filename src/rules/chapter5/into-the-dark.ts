@@ -30,21 +30,23 @@ export function advanceIntoTheDark(state: DarkState, decision: DayDecision): Dar
   const energyRaw = state.energy + solar - settings.baseUsePerDay - heating - oxygenEnergy - action.energy;
   const energy = Math.max(0, energyRaw);
   const breathing = intoTheDark.crewCount * lifeSupport.oxygenPerDay.value;
-  const airRaw = round(state.air + decision.oxygenKg - breathing);
+  const moonwalkOxygen = action.id === 'moonwalk' ? intoTheDark.moonwalkOxygenCost : 0;
+  const oxygenUsed = breathing + moonwalkOxygen;
+  const airRaw = round(state.air + decision.oxygenKg - oxygenUsed);
   const air = Math.max(0, airRaw);
   const dose = round(state.dose + settings.quietDosePerDay);
   const science = state.science + action.science;
   const ending: Ending | null = airRaw <= 0 ? 'air' : energyRaw <= 0 ? 'energy' : state.day === intoTheDark.lengthDays ? 'complete' : null;
   const endingBecause = ending === 'air'
-    ? `because ${intoTheDark.crewCount} astronauts needed ${breathing} kg of oxygen today and the supply would run out.`
+    ? `because the crew needed ${oxygenUsed} kg of oxygen today, including ${moonwalkOxygen} kg for the moonwalk, and the supply would run out.`
     : ending === 'energy'
       ? `because the base needed more energy than its available supply today.`
       : null;
   const result: DayResult = {
     day: state.day,
     changes: [
-      { gauge: 'energy', before: state.energy, after: energy, because: `Energy changed from ${format(state.energy)} to ${format(energy)} kWh because solar added ${solar} kWh, the base used ${settings.baseUsePerDay} kWh, ${dark ? `dark-day heating used ${heating} kWh` : 'extra heating used 0 kWh'}, oxygen making used ${oxygenEnergy} kWh, and ${action.title} used ${action.energy} kWh.` },
-      { gauge: 'air', before: state.air, after: air, because: `Air changed from ${format(state.air)} to ${format(air)} kg because making added ${decision.oxygenKg} kg and ${intoTheDark.crewCount} astronauts each breathe ${lifeSupport.oxygenPerDay.value} kg a day (${format(breathing)} kg total).` },
+      { gauge: 'energy', before: state.energy, after: energy, because: `Energy changed from ${format(state.energy)} to ${format(energy)} kWh because solar added ${solar} kWh, the base used ${settings.baseUsePerDay} kWh, ${dark ? `dark-day heating used ${heating} kWh` : 'extra heating used 0 kWh'}, oxygen making used ${oxygenEnergy} kWh, and ${action.id === 'moonwalk' ? action.title : `${action.title} used ${action.energy} kWh`}.` },
+      { gauge: 'air', before: state.air, after: air, because: `Air changed from ${format(state.air)} to ${format(air)} kg because making added ${decision.oxygenKg} kg, the crew breathed ${format(breathing)} kg, and the moonwalk used ${moonwalkOxygen} kg.` },
       { gauge: 'dose', before: state.dose, after: dose, because: `Dose rose ${settings.quietDosePerDay} mSv because this training example uses the catalog's quiet-Sun estimate.` },
     ],
     scienceChange: action.science,

@@ -294,6 +294,23 @@ it('records decisions and links the largest earlier energy costs to a later low-
 });
 
 describe('Into the dark challenge', () => {
+  it('charges a science moonwalk 10 kWh and an extra 1.5 kg of oxygen', () => {
+    const start = startIntoTheDark();
+    const rest = advanceIntoTheDark(start, { oxygenKg: 0, action: 'rest' });
+    const moonwalk = advanceIntoTheDark(start, { oxygenKg: 0, action: 'moonwalk' });
+    expect(rest.energy - moonwalk.energy).toBe(10);
+    expect(rest.air - moonwalk.air).toBe(1.5);
+    expect(moonwalk.lastResult?.changes[0].because.match(/10 kWh/g)).toHaveLength(1);
+    expect(moonwalk.lastResult?.changes[1].because).toContain('moonwalk used 1.5 kg');
+    expect(intoTheDark.actions.find(action => action.id === 'moonwalk')?.title).toContain('costs 10 kWh and 1.5 kg oxygen');
+
+    const stormPlan = { sun: 'quiet' as const, cargo: 'science' as const, region: 'haworth', seed: 42 };
+    const stormRest = advanceStormAlert(startStormAlert(stormPlan, []), 0, 'rest');
+    const stormMoonwalk = advanceStormAlert(startStormAlert(stormPlan, []), 0, 'moonwalk');
+    expect(stormRest.base.energy - stormMoonwalk.base.energy).toBe(10);
+    expect(stormRest.base.air - stormMoonwalk.base.air).toBe(1.5);
+  });
+
   it('uses a two-day dark example and the catalog quiet-Sun dose estimate', () => {
     expect(intoTheDark.darkDays).toEqual([3, 4]);
     expect(intoTheDark.gauges).toMatchObject({ main: ['energy', 'air'], extra: 'dose', scienceGoal: 5 });
@@ -306,16 +323,16 @@ describe('Into the dark challenge', () => {
 
   it('accounts for breathing, oxygen making, solar input, heating, and action cost with reasons', () => {
     const first = advanceIntoTheDark(startIntoTheDark(), { oxygenKg: 1, action: 'lab' });
-    expect(first).toMatchObject({ day: 2, energy: 113, air: 7.4, dose: 0.9, science: 1 });
+    expect(first).toMatchObject({ day: 2, energy: 139, air: 7.4, dose: 0.9, science: 1 });
     const [energy, air, dose] = first.lastResult!.changes;
     expect(energy.because).toContain('solar added 50 kWh');
     expect(energy.because).toContain('oxygen making used 14 kWh');
-    expect(air.because).toContain('2 astronauts each breathe 0.8 kg');
+    expect(air.because).toContain('the crew breathed 1.6 kg');
     expect(dose.because).toContain('catalog\'s quiet-Sun estimate');
     expect(first.lastResult!.scienceBecause).toContain('because');
     const second = advanceIntoTheDark(first, { oxygenKg: 0, action: 'rest' });
     const third = advanceIntoTheDark(second, { oxygenKg: 0, action: 'rest' });
-    expect(third.energy).toBe(71);
+    expect(third.energy).toBe(97);
     expect(third.lastResult!.changes[0].because).toContain('dark-day heating used 36 kWh');
     expect(third.lastResult!.scienceBecause).toContain('costs a day of possible science');
   });
@@ -323,11 +340,11 @@ describe('Into the dark challenge', () => {
   it('completes a careful six-day script and ends a no-oxygen script safely', () => {
     let careful = startIntoTheDark();
     for (const decision of [
-      { oxygenKg: 0, action: 'lab' }, { oxygenKg: 0, action: 'rest' },
+      { oxygenKg: 1, action: 'lab' }, { oxygenKg: 0, action: 'rest' },
       { oxygenKg: 0, action: 'rest' }, { oxygenKg: 0, action: 'rest' },
-      { oxygenKg: 1, action: 'moonwalk' }, { oxygenKg: 1, action: 'moonwalk' },
+      { oxygenKg: 2, action: 'moonwalk' }, { oxygenKg: 2, action: 'moonwalk' },
     ] as const) careful = advanceIntoTheDark(careful, decision);
-    expect(careful).toMatchObject({ day: 7, energy: 17, air: 0.4, science: 5, ending: 'complete' });
+    expect(careful).toMatchObject({ day: 7, energy: 1, air: 0.4, science: 5, ending: 'complete' });
     expect(careful.history).toHaveLength(6);
 
     let lazy = startIntoTheDark();
@@ -355,7 +372,7 @@ describe('Into the dark challenge', () => {
     expect(state.lastResult!.endingBecause).toContain('because');
     const morning = replayToMorning(state.history, 3);
     expect(morning.day).toBe(3);
-    expect(morning.energy).toBe(78);
+    expect(morning.energy).toBe(104);
     expect(morning.ending).toBeNull();
   });
 });
@@ -370,7 +387,7 @@ describe('Survival chapter reset', () => {
 
 describe('P4 settings and gauge text', () => {
   it('keeps requested energy costs and converts the heating fact from kW to kWh', () => {
-    expect(settings).toMatchObject({ baseUsePerDay: 28, solarPerSunnyDay: 50, labScienceCost: 15, moonwalkCost: 10 });
+    expect(settings).toMatchObject({ baseUsePerDay: 28, solarPerSunnyDay: 50, labScienceCost: 15, moonwalkCost: 10, moonwalkOxygenCost: 1.5, startingEnergy: 146 });
     expect(power.emptyBaseHeating.unit).toBe('kW');
     expect(settings.extraHeatingPerDarkDay).toBe(power.emptyBaseHeating.value * hoursPerDay);
     expect(settings.extraHeatingPerDarkDay).toBe(36);

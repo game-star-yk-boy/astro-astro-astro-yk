@@ -11,11 +11,12 @@ export const intoTheDark = {
   scienceGoal: settings.scienceGoal,
   crewCount: settings.crewCount,
   oxygenChoices: settings.oxygenChoices,
+  moonwalkOxygenCost: settings.moonwalkOxygenCost,
   gauges: { main: ['energy', 'air'], extra: 'dose', scienceGoal: settings.scienceGoal },
   doseGaugeCapacity: radiation.careerLimit.value,
   actions: [
     { id: 'lab', title: 'Lab science', science: settings.labScienceGain, energy: settings.labScienceCost },
-    { id: 'moonwalk', title: 'Moonwalk for science', science: settings.moonwalkScienceGain, energy: settings.moonwalkCost },
+    { id: 'moonwalk', title: `Moonwalk for science — costs ${settings.moonwalkCost} kWh and ${settings.moonwalkOxygenCost} kg oxygen`, science: settings.moonwalkScienceGain, energy: settings.moonwalkCost },
     { id: 'rest', title: 'Rest', science: 0, energy: 0 },
   ],
   tips: [

@@ -562,7 +562,7 @@ export class SurvivalScene extends ChapterScene {
             }
             panel.append(select);
             const actions: { id: StormAction; title: string }[] = [
-              { id: 'lab', title: 'Lab science' }, { id: 'moonwalk', title: 'Moonwalk for science' }, { id: 'rest', title: 'Rest' },
+              { id: 'lab', title: 'Lab science' }, { id: 'moonwalk', title: `Moonwalk for science — costs ${settings.moonwalkCost} kWh and ${settings.moonwalkOxygenCost} kg oxygen` }, { id: 'rest', title: 'Rest' },
               ...(!state.built ? [{ id: 'build' as const, title: 'Build the shelter' }] : []),
               ...(warnings.length ? [{ id: 'shelter' as const, title: 'Take shelter' }] : []),
             ];

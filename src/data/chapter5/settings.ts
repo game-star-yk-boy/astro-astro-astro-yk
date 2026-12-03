@@ -9,6 +9,7 @@ export const settings = Object.freeze({
   solarPerSunnyDay: 50, // Game rule, made up for fun — kWh
   labScienceCost: 15, // Game rule, made up for fun — kWh
   moonwalkCost: 10, // Game rule, made up for fun — kWh
+  moonwalkOxygenCost: 1.5, // Game rule, made up for fun — kg oxygen
   // Real: 1.5 kW of heating for 24 hours = 36 kWh (using the catalog estimate).
   extraHeatingPerDarkDay: power.emptyBaseHeating.value * hoursPerDay,
   gaugeLowFraction: 0.25, // Game rule, made up for fun — display threshold only
@@ -16,7 +17,7 @@ export const settings = Object.freeze({
   displayDecimals: 1, // Game rule, made up for fun — presentation precision
   challengeDays: 6, // Game rule, made up for fun
   darkDays: [3, 4], // Game rule, made up for fun — one two-day example
-  startingEnergy: 120, // Game rule, made up for fun — kWh
+  startingEnergy: 146, // Game rule, made up for fun — kWh; supports oxygen making plus two science moonwalks
   startingAir: 8, // Game rule, made up for fun — kg
   scienceGoal: 5, // Game rule, made up for fun — points
   crewCount: 2, // Game rule, made up for fun — astronauts
