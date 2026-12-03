@@ -3,6 +3,10 @@
 .survival-panel p{max-width:850px;font-size:18px;line-height:1.6}
 .survival-panel button{display:block;width:min(100%,500px);margin:16px 0;padding:20px;text-align:left;border:2px solid #56849a;border-radius:12px;background:#102840;color:#eef7ff;font-size:20px;cursor:pointer}
 .survival-panel button:hover{background:#1d4c5d}
+.survival-panel .survival-action-button{display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:min(100%,860px)}
+.survival-panel .survival-action-delta{font-size:16px;font-weight:700;white-space:nowrap}
+.survival-panel .survival-action-gain{color:#86efac}
+.survival-panel .survival-action-cost{color:#fca5a5}
 .survival-panel button[data-recommended=true]{border-color:#9efaf0;background:#1d4c5d;box-shadow:0 0 0 3px #9efaf033}
 .survival-panel ul{padding:0;list-style:none;max-width:850px}
 .survival-panel li{margin:16px 0;padding:16px 20px;border:1px solid #3a6480;border-radius:12px;background:#102840}

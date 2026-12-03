@@ -45,7 +45,7 @@ export function advanceIntoTheDark(state: DarkState, decision: DayDecision): Dar
   const result: DayResult = {
     day: state.day,
     changes: [
-      { gauge: 'energy', before: state.energy, after: energy, because: `Energy changed from ${format(state.energy)} to ${format(energy)} kWh because solar added ${solar} kWh, the base used ${settings.baseUsePerDay} kWh, ${dark ? `dark-day heating used ${heating} kWh` : 'extra heating used 0 kWh'}, oxygen making used ${oxygenEnergy} kWh, and ${action.id === 'moonwalk' ? action.title : `${action.title} used ${action.energy} kWh`}.` },
+      { gauge: 'energy', before: state.energy, after: energy, because: `Energy changed from ${format(state.energy)} to ${format(energy)} kWh because solar added ${solar} kWh, the base used ${settings.baseUsePerDay} kWh, ${dark ? `dark-day heating used ${heating} kWh` : 'extra heating used 0 kWh'}, oxygen making used ${oxygenEnergy} kWh, and ${action.id === 'moonwalk' ? `${action.title} cost ${action.energy} kWh` : `${action.title} used ${action.energy} kWh`}.` },
       { gauge: 'air', before: state.air, after: air, because: `Air changed from ${format(state.air)} to ${format(air)} kg because making added ${decision.oxygenKg} kg, the crew breathed ${format(breathing)} kg, and the moonwalk used ${moonwalkOxygen} kg.` },
       { gauge: 'dose', before: state.dose, after: dose, because: `Dose rose ${settings.quietDosePerDay} mSv because this training example uses the catalog's quiet-Sun estimate.` },
     ],

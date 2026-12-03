@@ -302,7 +302,7 @@ describe('Into the dark challenge', () => {
     expect(rest.air - moonwalk.air).toBe(1.5);
     expect(moonwalk.lastResult?.changes[0].because.match(/10 kWh/g)).toHaveLength(1);
     expect(moonwalk.lastResult?.changes[1].because).toContain('moonwalk used 1.5 kg');
-    expect(intoTheDark.actions.find(action => action.id === 'moonwalk')?.title).toContain('costs 10 kWh and 1.5 kg oxygen');
+    expect(intoTheDark.actions.find(action => action.id === 'moonwalk')?.title).toBe('Moonwalk for science');
 
     const stormPlan = { sun: 'quiet' as const, cargo: 'science' as const, region: 'haworth', seed: 42 };
     const stormRest = advanceStormAlert(startStormAlert(stormPlan, []), 0, 'rest');

@@ -85,6 +85,20 @@ export class SurvivalScene extends ChapterScene {
       parent.append(element);
       return element;
     };
+    const actionCard = (title: string, changes: readonly string[], action: () => void, parent: HTMLElement = panel) => {
+      const card = document.createElement('section');
+      card.className = 'survival-action-card';
+      const control = button(title, action, card);
+      control.classList.add('survival-action-button');
+      for (const change of changes) {
+        const delta = document.createElement('span');
+        delta.className = `survival-action-delta ${change.startsWith('+') ? 'survival-action-gain' : 'survival-action-cost'}`;
+        delta.textContent = change;
+        control.append(delta);
+      }
+      parent.append(card);
+      return control;
+    };
     const factElement = (id: Chapter5FactId) => {
       const item = document.createElement('div');
       item.className = 'survival-region-fact';
@@ -460,18 +474,16 @@ export class SurvivalScene extends ChapterScene {
           content.append(oxygenLabel);
           addText('p', 'Choose one action:');
           for (const action of intoTheDark.actions) {
-            const choice = document.createElement('button');
-            choice.type = 'button';
-            choice.textContent = `${action.title} · +${action.science} science · ${action.energy} kWh`;
-            choice.dataset.action = action.id;
-            choice.addEventListener('click', () => {
+            const deltas = [`+${action.science} science`, `−${action.energy} kWh`, '−1.6 kg oxygen'];
+            if (action.id === 'moonwalk') deltas.push(`−${settings.moonwalkOxygenCost} kg oxygen`);
+            const choice = actionCard(action.title, deltas, () => {
               const before = challengeState;
               challengeState = advanceIntoTheDark(challengeState, { oxygenKg: Number(oxygen.value), action: action.id });
               record(action.id, Number(oxygen.value), action.energy + Number(oxygen.value) * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, `${action.title}, ${oxygen.value} kg oxygen`, `Energy ${before.energy} → ${challengeState.energy} kWh; air ${before.air} → ${challengeState.air} kg.`, action.science, challengeState.energy, settings.startingEnergy);
               chapterLog = [...previousLog, ...challengeState.log];
               render(true);
-            });
-            content.append(choice);
+            }, content);
+            choice.dataset.action = action.id;
           }
         }
         layout.append(sidebarHost, content);
@@ -562,11 +574,20 @@ export class SurvivalScene extends ChapterScene {
             }
             panel.append(select);
             const actions: { id: StormAction; title: string }[] = [
-              { id: 'lab', title: 'Lab science' }, { id: 'moonwalk', title: `Moonwalk for science — costs ${settings.moonwalkCost} kWh and ${settings.moonwalkOxygenCost} kg oxygen` }, { id: 'rest', title: 'Rest' },
+              { id: 'lab', title: 'Lab science' }, { id: 'moonwalk', title: 'Moonwalk for science' }, { id: 'rest', title: 'Rest' },
               ...(!state.built ? [{ id: 'build' as const, title: 'Build the shelter' }] : []),
               ...(warnings.length ? [{ id: 'shelter' as const, title: 'Take shelter' }] : []),
             ];
-            for (const action of actions) button(action.title, () => { const before = state; const oxygen = Number(select.value); state = advanceStormAlert(state, oxygen, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0; record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} → ${state.base.energy} kWh; air ${before.base.air} → ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy); renderDay(); });
+            for (const action of actions) {
+              const changes: Record<StormAction, readonly string[]> = {
+                lab: [`+${state.plan.cargo === 'science' ? settings.labScienceGain + settings.extraKitScience : settings.labScienceGain} science`, `−${settings.labScienceCost} kWh`, '−1.6 kg oxygen'],
+                moonwalk: [`+${settings.moonwalkScienceGain} science`, `−${settings.moonwalkCost} kWh`, `−${settings.moonwalkOxygenCost} kg oxygen`, '−dose protection'],
+                rest: ['−1.6 kg oxygen'],
+                build: ['+1 shelter', '−1.6 kg oxygen', '−science opportunity today'],
+                shelter: ['+storm protection', '−1.6 kg oxygen', '−science opportunity today'],
+              };
+              actionCard(action.title, changes[action.id], () => { const before = state; const oxygen = Number(select.value); state = advanceStormAlert(state, oxygen, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0; record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} → ${state.base.energy} kWh; air ${before.base.air} → ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy); renderDay(); });
+            }
           };
           renderDay();
         });
@@ -616,13 +637,19 @@ export class SurvivalScene extends ChapterScene {
         if (contactWarning(state)) { paragraph('Mission Control: space weather alert.'); paragraph(factText('communication.radioDelay', getPlayerProfile().ageRange)); }
         if (state.relay) paragraph('One relay transmission is booked for a blocked day.');
         const actions: { id: ContactAction; label: string; available: boolean }[] = [
-          { id: 'lab', label: `Lab science · +1 data · ${settings.labScienceCost} kWh`, available: true },
-          { id: 'send', label: `Send data · ${settings.sendDataCost} kWh`, available: inView || state.relay },
-          { id: 'relay', label: `Book relay time · ${settings.relayBookingCost} kWh`, available: !state.relay },
+          { id: 'lab', label: 'Lab science', available: true },
+          { id: 'send', label: 'Send data', available: inView || state.relay },
+          { id: 'relay', label: 'Book relay time', available: !state.relay },
           { id: 'rest', label: 'Rest', available: true },
         ];
         for (const action of actions) {
-          const item = button(action.label, () => { const before = state; state = advanceContact(state, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'send' ? settings.sendDataCost : action.id === 'relay' ? settings.relayBookingCost : 0; record(action.id, 0, expense, action.label, `Energy ${before.energy} → ${state.energy} kWh; data sent ${before.sent} → ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy); render(); });
+          const deltas: Record<ContactAction, readonly string[]> = {
+            lab: [`+${settings.contactDataPerLab} data point`, `−${settings.labScienceCost} kWh`],
+            send: [`+${state.waiting} data points sent`, `−${settings.sendDataCost} kWh`],
+            relay: ['+1 relay transmission', `−${settings.relayBookingCost} kWh`],
+            rest: ['+0 data points'],
+          };
+          const item = actionCard(action.label, deltas[action.id], () => { const before = state; state = advanceContact(state, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'send' ? settings.sendDataCost : action.id === 'relay' ? settings.relayBookingCost : 0; record(action.id, 0, expense, action.label, `Energy ${before.energy} → ${state.energy} kWh; data sent ${before.sent} → ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy); render(); });
           item.disabled = !action.available;
         }
         panel.append(factElement('communication.poleHillsBlock'), factElement('communication.relaySatellites'), factElement('communication.radioDelay'));
@@ -656,7 +683,14 @@ export class SurvivalScene extends ChapterScene {
         paragraph(`Day ${state.day} of ${freshFood.lengthDays}. Cargo was expected on day ${settings.foodExpectedDeliveryDay} and will be one day late.`);
         paragraph(`Grow lamps: ${settings.plantArea} m² × ${chapter5Facts['food.plantPower'].value} kW/m² × ${settings.lampHours} hours = ${freshFood.lampEnergy} kWh. The low estimate is ${chapter5Facts['food.gramsPerKwh'].range[0]} g per kWh.`);
         const choices: { id: FoodAction; title: string }[] = [{ id: 'lamps', title: 'Run the grow lamps' }, { id: 'rest', title: 'Rest' }];
-        for (const choice of choices) button(choice.title, () => { const before = state; state = advanceFreshFood(state, choice.id); record(choice.id, 0, choice.id === 'lamps' ? freshFood.lampEnergy : 0, choice.title, `Energy ${before.energy} → ${state.energy} kWh; food ${before.food} → ${state.food} kg.`, state.science - before.science, state.energy, settings.foodStartingEnergy); render(); });
+        const freshYield = Number((freshFood.lampEnergy * chapter5Facts['food.gramsPerKwh'].range![0]).toFixed(settings.displayDecimals));
+        const netPlantWater = Number((freshFood.plantWater * (1 - settings.plantWaterRecovery)).toFixed(settings.displayDecimals));
+        for (const choice of choices) {
+          const deltas = choice.id === 'lamps'
+            ? [`+${freshYield} g fresh food`, `−${Number(freshFood.lampEnergy.toFixed(settings.displayDecimals))} kWh`, `−${netPlantWater} L water`, `+${state.lampDays + 1 >= settings.experimentLampDays ? settings.experimentScience : 0} science`]
+            : [`+0 g fresh food`, `−${freshFood.dailyFood} kg packed food`, `−${netPlantWater} L water`];
+          actionCard(choice.title, deltas, () => { const before = state; state = advanceFreshFood(state, choice.id); record(choice.id, 0, choice.id === 'lamps' ? freshFood.lampEnergy : 0, choice.title, `Energy ${before.energy} → ${state.energy} kWh; food ${before.food} → ${state.food} kg.`, state.science - before.science, state.energy, settings.foodStartingEnergy); render(); });
+        }
         panel.append(factElement('food.allFoodFromEarth'), factElement('food.veggie'), factElement('food.leaf'), factElement('food.packedFoodPerDay'), factElement('food.plantPower'), factElement('food.gramsPerKwh'), factElement('food.plantWater'));
       };
       render();
@@ -702,8 +736,14 @@ export class SurvivalScene extends ChapterScene {
           { id: 'dig', title: 'Dig ice' }, { id: 'split', title: 'Melt and split' },
           { id: 'lab', title: 'Lab science' }, { id: 'rest', title: 'Rest' },
         ];
+        const iceChanges: Record<IceAction, readonly string[]> = {
+          dig: [`+${Number((settings.icePerDig * (region === 'haworth' ? settings.haworthIceMultiplier : 1)).toFixed(settings.displayDecimals))} kg ice`, `−${settings.moonwalkCost} kWh`, '−1.6 kg oxygen', '−dose protection'],
+          split: [`+${settings.oxygenPerSplit} kg oxygen`, `−${iceToAir.waterPerBatch} kg ice`, `−${iceToAir.energyPerBatch} kWh`, '−1.6 kg oxygen'],
+          lab: [`+${settings.labScienceGain} science`, `−${settings.labScienceCost} kWh`, '−1.6 kg oxygen'],
+          rest: ['−1.6 kg oxygen'],
+        };
         for (const action of actions) {
-          const item = button(action.title, () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} → ${state.energy} kWh; air ${before.air} → ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); });
+          const item = actionCard(action.title, iceChanges[action.id], () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} → ${state.energy} kWh; air ${before.air} → ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); });
           if (action.id === 'split') item.disabled = state.ice < iceToAir.waterPerBatch;
         }
         panel.append(factElement('moonPlaces.iceUses'), factElement('lifeSupport.splitWater'), factElement('lifeSupport.oxygenEnergyMinimum'), factElement('lifeSupport.oxygenEnergyModel'));
