@@ -1,4 +1,4 @@
-import { ChapterScene } from './ChapterScene';
+﻿import { ChapterScene } from './ChapterScene';
 import { chapters } from './catalog';
 import { getPlayerProfile } from '../../playerProfile';
 import { equatorBriefing, factText } from '../../data/chapter5/site';
@@ -171,20 +171,20 @@ export class SurvivalScene extends ChapterScene {
     const progressStrip = (active: TrainingChallenge) => {
       const nav = document.createElement('nav'); nav.className = 'survival-progress-strip'; nav.setAttribute('aria-label', 'Training progress');
       for (const name of trainingOrder) {
-        const item = document.createElement('span'); item.textContent = `${progress.completed.includes(name) ? '●' : '○'} ${name}`;
+        const item = document.createElement('span'); item.textContent = `${progress.completed.includes(name) ? 'â—' : 'â—‹'} ${name}`;
         if (name === active) item.setAttribute('aria-current', 'step'); nav.append(item);
       }
       panel.append(nav);
     };
     const appendTrainingLog = () => {
-      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'survival-log-button'; toggle.textContent = '💡 Log'; toggle.setAttribute('aria-expanded', 'false');
+      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'survival-log-button'; toggle.textContent = 'ðŸ’¡ Log'; toggle.setAttribute('aria-expanded', 'false');
       const view = document.createElement('section'); view.className = 'survival-log'; view.setAttribute('aria-label', 'Decision log'); view.hidden = true;
       const title = document.createElement('h2'); title.textContent = 'Decision log'; view.append(title);
       const list = document.createElement('ol');
       for (const entry of entries.slice(logStartIndex).reverse()) {
         const line = document.createElement('li');
-        const links = (entry.links ?? []).map(day => ` ↳ Day ${day}: low energy`).join('');
-        line.textContent = getPlayerProfile().ageRange === '10-12' ? `${entry.challenge} · Day ${entry.day}: ${entry.description} · +${entry.science} science ↳ ${entry.energyUsed} kWh because ${entry.energyUsed ? 'the activity or oxygen production uses energy' : 'this choice uses no extra energy'}. ${entry.changes}${links}` : `Day ${entry.day} 🧪 ${entry.description} ↳ ⚡. Choices can use energy.${links}`;
+        const links = (entry.links ?? []).map(day => ` â†³ Day ${day}: low energy`).join('');
+        line.textContent = getPlayerProfile().ageRange === '10-12' ? `${entry.challenge} Â· Day ${entry.day}: ${entry.description} Â· +${entry.science} science â†³ ${entry.energyUsed} kWh because ${entry.energyUsed ? 'the activity or oxygen production uses energy' : 'this choice uses no extra energy'}. ${entry.changes}${links}` : `Day ${entry.day} ðŸ§ª ${entry.description} â†³ âš¡. Choices can use energy.${links}`;
         list.append(line);
       }
       view.append(list); toggle.addEventListener('click', () => { view.hidden = !view.hidden; toggle.setAttribute('aria-expanded', String(!view.hidden)); });
@@ -225,24 +225,27 @@ export class SurvivalScene extends ChapterScene {
     const showFinalDebrief = () => {
       heading('Training debrief');
       const turning = bestTrainingChange(attempts);
-      paragraph(turning ? `★ Your turning point: ${turning.challenge}, day ${turning.day}. You could try ${turning.choice.action}${turning.choice.oxygen ? ` and ${turning.choice.oxygen} kg oxygen` : ''}.` : '★ You did well! No single change improved the recorded training.');
+      paragraph(turning ? `â˜… Your turning point: ${turning.challenge}, day ${turning.day}. You could try ${turning.choice.action}${turning.choice.oxygen ? ` and ${turning.choice.oxygen} kg oxygen` : ''}.` : 'â˜… You did well! No single change improved the recorded training.');
       const connections = bigConnections(entries);
       const older = getPlayerProfile().ageRange === '10-12';
       if (entries.length) {
         paragraph(older
-          ? 'What do you think changed your mission? Pick a resource to compare one different choice across your challenges.'
-          : 'What changed your mission? Pick a resource and see how a different choice could change it.');
+          ? 'What do you think changed each challenge? Choose a challenge to compare one different choice.'
+          : 'What changed each challenge? Choose one to see how a different choice could change it.');
         const comparisons = document.createElement('section');
         comparisons.setAttribute('aria-label', 'Mission impact comparison');
-        const factors: readonly { factor: WhatIfFactor; label: string }[] = [
-          { factor: 'energy', label: '🔋 What if I saved more energy?' },
-          { factor: 'radiation', label: '☢️ What if I reduced radiation?' },
-          { factor: 'supplies', label: '🫧 What if I saved oxygen or water?' },
-        ];
-        for (const { factor, label } of factors) {
-          button(label, () => {
+        const challengeQuestions: Record<TrainingChallenge, { factor: WhatIfFactor; question: string }> = {
+          'Into the dark': { factor: 'energy', question: 'Into the Dark: What if I changed my oxygen or energy choice?' },
+          'Storm alert': { factor: 'radiation', question: 'Storm Alert: What if I prepared differently for the storm?' },
+          'Can you hear us?': { factor: 'energy', question: 'Can You Hear Us?: What if I saved energy for sending data?' },
+          'Fresh food': { factor: 'supplies', question: 'Fresh Food: What if I changed when I used the grow lamps?' },
+          'Ice to air': { factor: 'supplies', question: 'Ice to Air: What if I changed how I used ice and energy?' },
+        };
+        for (const attempt of attempts) {
+          const { factor, question } = challengeQuestions[attempt.challenge];
+          button(question, () => {
             comparisons.replaceChildren();
-            const comparison = bestFactorComparison(attempts, factor);
+            const comparison = bestFactorComparison([attempt], factor);
             if (!comparison) {
               const note = document.createElement('p');
               note.textContent = 'Your recorded choices did not include a different action that improved this resource.';
@@ -317,7 +320,7 @@ export class SurvivalScene extends ChapterScene {
           if (getPlayerProfile().ageRange === '10-12') science.textContent = `Science: ${replay.summary.science}`;
           else {
             const goal = attempt.challenge === 'Fresh food' || attempt.challenge === 'Ice to air' ? settings.experimentScience : settings.scienceGoal;
-            science.textContent = '📈 Science: '; const bar = document.createElement('progress'); bar.max = goal; bar.value = Math.min(goal, replay.summary.science); bar.setAttribute('aria-label', 'Science goal'); bar.setAttribute('aria-valuetext', replay.summary.science >= goal ? 'Goal reached' : 'Keep exploring'); science.append(bar);
+            science.textContent = 'ðŸ“ˆ Science: '; const bar = document.createElement('progress'); bar.max = goal; bar.value = Math.min(goal, replay.summary.science); bar.setAttribute('aria-label', 'Science goal'); bar.setAttribute('aria-valuetext', replay.summary.science >= goal ? 'Goal reached' : 'Keep exploring'); science.append(bar);
           }
           column.append(science); columns.append(column);
         }
@@ -337,14 +340,14 @@ export class SurvivalScene extends ChapterScene {
       const title = document.createElement('h2'); title.textContent = 'Challenge debrief'; panel.append(title);
       const summary = document.createElement('h3'); summary.textContent = 'A choice to try next time'; panel.append(summary);
       const turning = bestTrainingChange([attempt]);
-      paragraph(turning ? `★ Day ${turning.day}: try ${turning.choice.action}${turning.choice.oxygen ? ` and ${turning.choice.oxygen} kg oxygen` : ''}.` : '★ You did well! No single change improved this challenge.');
+      paragraph(turning ? `â˜… Day ${turning.day}: try ${turning.choice.action}${turning.choice.oxygen ? ` and ${turning.choice.oxygen} kg oxygen` : ''}.` : 'â˜… You did well! No single change improved this challenge.');
       if (getPlayerProfile().ageRange !== '10-12' && turning) showWhatIf(panel, attempt, turning.day, turning.choice);
       if (getPlayerProfile().ageRange === '10-12') {
         const cards = document.createElement('div'); cards.className = 'survival-day-cards';
         const detail = document.createElement('section'); detail.setAttribute('aria-label', 'Day details');
         const records = entries.filter(entry => entry.challenge === attempt.challenge).slice(-attempt.choices.length);
         for (const [index, entry] of records.entries()) {
-          const card = document.createElement('button'); card.type = 'button'; card.textContent = `Day ${entry.day} · ${entry.changes}`;
+          const card = document.createElement('button'); card.type = 'button'; card.textContent = `Day ${entry.day} Â· ${entry.changes}`;
           card.addEventListener('click', () => {
             detail.replaceChildren();
             for (const [q, a] of [['What did I do?', entry.description], ['What did it cost?', `${entry.energyUsed} kWh for this choice.`], ['What happened later?', records[index + 1] ? `Day ${records[index + 1].day}: ${records[index + 1].changes}` : 'There was no later recorded day in this challenge.'], ['What could I try?', turning?.day === entry.day ? `Try ${turning.choice.action}.` : 'Try another choice and compare the result.']]) {
@@ -423,14 +426,14 @@ export class SurvivalScene extends ChapterScene {
               const description = changedOxygen
                 ? `make ${turning.alternative.oxygenKg} kg of oxygen instead of ${turning.original.oxygenKg} kg`
                 : `choose ${intoTheDark.actions.find(action => action.id === turning.alternative.action)?.title} instead of ${intoTheDark.actions.find(action => action.id === turning.original.action)?.title}`;
-              addText('p', `★ Your turning point: Day ${turning.day}. Try ${description}. In this replay, the crew ${turning.result.ending === 'complete' ? 'completed the challenge' : `reached the end of day ${turning.result.day - 1}`} with ${turning.result.science} science points.`);
+              addText('p', `â˜… Your turning point: Day ${turning.day}. Try ${description}. In this replay, the crew ${turning.result.ending === 'complete' ? 'completed the challenge' : `reached the end of day ${turning.result.day - 1}`} with ${turning.result.science} science points.`);
               const tryTurning = document.createElement('button');
               tryTurning.type = 'button';
               tryTurning.textContent = `Try this idea from day ${turning.day}`;
               tryTurning.addEventListener('click', () => { challengeState = replayToMorning(challengeState.history, turning.day); chapterLog = [...previousLog, ...challengeState.log]; if (currentAttempt) { entries = entries.slice(0, entries.length - currentAttempt.choices.length + turning.day - 1); currentAttempt = { ...currentAttempt, choices: currentAttempt.choices.slice(0, turning.day - 1) }; } render(); });
               content.append(tryTurning);
               if (getPlayerProfile().ageRange !== '10-12' && currentAttempt) showWhatIf(content, currentAttempt, turning.day, { action: turning.alternative.action, oxygen: turning.alternative.oxygenKg });
-            } else addText('p', '★ You did well! No single change improved this replay.');
+            } else addText('p', 'â˜… You did well! No single change improved this replay.');
             if (getPlayerProfile().ageRange === '10-12') {
               const cards = document.createElement('div');
               cards.className = 'survival-day-cards';
@@ -439,7 +442,7 @@ export class SurvivalScene extends ChapterScene {
               for (const entry of challengeState.log) {
                 const card = document.createElement('button');
                 card.type = 'button';
-                card.textContent = `Day ${entry.day} · ${entry.changes.map(change => `${change.gauge}: ${Number((change.after - change.before).toFixed(1))}`).join(' · ')}`;
+                card.textContent = `Day ${entry.day} Â· ${entry.changes.map(change => `${change.gauge}: ${Number((change.after - change.before).toFixed(1))}`).join(' Â· ')}`;
                 card.addEventListener('click', () => {
                   detail.replaceChildren();
                   const answers = [
@@ -493,7 +496,7 @@ export class SurvivalScene extends ChapterScene {
           addText('h2', `Day ${day} of ${intoTheDark.lengthDays}`);
           addText('p', `Today: ${isDark(day) ? 'dark, no solar energy' : 'sunny, solar panels can add energy'}. Tomorrow: ${day === intoTheDark.lengthDays ? 'challenge ends' : isDark(day + 1) ? 'dark' : 'sunny'}.`);
           if (getPlayerProfile().ageRange !== '10-12') {
-            const tip = document.createElement('p'); tip.dataset.ageTip = 'true'; tip.textContent = `💡 tip: ${intoTheDark.tips[(day - 1) % intoTheDark.tips.length]}`; content.append(tip);
+            const tip = document.createElement('p'); tip.dataset.ageTip = 'true'; tip.textContent = `ðŸ’¡ tip: ${intoTheDark.tips[(day - 1) % intoTheDark.tips.length]}`; content.append(tip);
           }
           const oxygenLabel = document.createElement('label');
           oxygenLabel.textContent = 'Make oxygen today (kg)';
@@ -502,19 +505,19 @@ export class SurvivalScene extends ChapterScene {
           for (const amount of intoTheDark.oxygenChoices) {
             const option = document.createElement('option');
             option.value = String(amount);
-            option.textContent = `${amount} kg — ${amount * chapter5Facts['lifeSupport.oxygenEnergyModel'].value} kWh`;
+            option.textContent = `${amount} kg â€” ${amount * chapter5Facts['lifeSupport.oxygenEnergyModel'].value} kWh`;
             oxygen.append(option);
           }
           oxygenLabel.append(oxygen);
           content.append(oxygenLabel);
           addText('p', 'Choose one action:');
           for (const action of intoTheDark.actions) {
-            const deltas = [`+${action.science} science`, `−${action.energy} kWh`, '−1.6 kg oxygen'];
-            if (action.id === 'moonwalk') deltas.push(`−${settings.moonwalkOxygenCost} kg oxygen`);
+            const deltas = [`+${action.science} science`, `âˆ’${action.energy} kWh`, 'âˆ’1.6 kg oxygen'];
+            if (action.id === 'moonwalk') deltas.push(`âˆ’${settings.moonwalkOxygenCost} kg oxygen`);
             const choice = actionCard(action.title, deltas, () => {
               const before = challengeState;
               challengeState = advanceIntoTheDark(challengeState, { oxygenKg: Number(oxygen.value), action: action.id });
-              record(action.id, Number(oxygen.value), action.energy + Number(oxygen.value) * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, `${action.title}, ${oxygen.value} kg oxygen`, `Energy ${before.energy} → ${challengeState.energy} kWh; air ${before.air} → ${challengeState.air} kg.`, action.science, challengeState.energy, settings.startingEnergy);
+              record(action.id, Number(oxygen.value), action.energy + Number(oxygen.value) * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, `${action.title}, ${oxygen.value} kg oxygen`, `Energy ${before.energy} â†’ ${challengeState.energy} kWh; air ${before.air} â†’ ${challengeState.air} kg.`, action.science, challengeState.energy, settings.startingEnergy);
               chapterLog = [...previousLog, ...challengeState.log];
               render(true);
             }, content);
@@ -570,6 +573,7 @@ export class SurvivalScene extends ChapterScene {
         panel.append(stormSourceNote);
         panel.append(factElement('radiation.watershield'));
         panel.append(factElement(sun === 'busy' ? 'radiation.doseBusySun' : 'radiation.doseQuietSun'));
+        panel.append(factElement('radiation.stormLimit'));
         if (plan.region === 'mons-mouton') paragraph(getPlayerProfile().ageRange === '10-12' ? 'Mons Mouton has challenging ground, so in this training the walk back adds 20% of the storm dose instead of 10%.' : 'Mons Mouton has rough ground. The longer walk back adds more radiation.');
         const start = button('Start Storm alert', () => {
           const runPlan = pendingBranch?.attempt.plan ?? { ...plan, seed: Math.floor(Math.random() * 0x1_0000_0000) };
@@ -585,7 +589,7 @@ export class SurvivalScene extends ChapterScene {
               dose: { value: state.stormDose, capacity: stormAlert.stormLimit },
             }, state.science, getPlayerProfile().ageRange, settings.crewCount);
             panel.append(host);
-            paragraph(`Storm gauge: ${state.stormDose} mSv cumulative (game estimate) · Single-storm line: ${stormAlert.stormLimit} mSv · Total this mission: ${state.totalDose} mSv.`);
+            paragraph(`Storm gauge: ${state.stormDose} mSv cumulative (game estimate) Â· Single-storm line: ${stormAlert.stormLimit} mSv Â· Total this mission: ${state.totalDose} mSv.`);
             if (state.lastMessage) paragraph(state.lastMessage);
             if (state.ended) {
               const failed = isMissionFailure(state.ending === 'Challenge complete!', state.science);
@@ -601,7 +605,7 @@ export class SurvivalScene extends ChapterScene {
             }
             const day = state.base.day;
             paragraph(`Day ${day} of ${stormAlert.lengthDays}. Shelter ${state.built ? 'built' : 'not built'}.`);
-            paragraph('Building a shelter stacks water bags around the bunks and costs the day’s science. Taking shelter also costs the day’s science.');
+            paragraph('Building a shelter stacks water bags around the bunks and costs the dayâ€™s science. Taking shelter also costs the dayâ€™s science.');
             const warnings = state.alerts.filter(alert => alert.arrivalDay === day);
             const forecastEvents = new Map(state.alerts.filter(alert => alert.warningDay === day).map(alert => [alert.flareId, alert]));
             for (const forecast of forecastEvents.values()) {
@@ -626,13 +630,13 @@ export class SurvivalScene extends ChapterScene {
             ];
             for (const action of actions) {
               const changes: Record<StormAction, readonly string[]> = {
-                lab: [`+${state.plan.cargo === 'science' ? settings.labScienceGain + settings.extraKitScience : settings.labScienceGain} science`, `−${settings.labScienceCost} kWh`, '−1.6 kg oxygen'],
-                moonwalk: [`+${settings.moonwalkScienceGain} science`, `−${settings.moonwalkCost} kWh`, `−${settings.moonwalkOxygenCost} kg oxygen`, '−dose protection'],
-                rest: ['−1.6 kg oxygen'],
-                build: ['+1 shelter', '−1.6 kg oxygen', '−science opportunity today'],
-                shelter: ['+storm protection', '−1.6 kg oxygen', '−science opportunity today'],
+                lab: [`+${state.plan.cargo === 'science' ? settings.labScienceGain + settings.extraKitScience : settings.labScienceGain} science`, `âˆ’${settings.labScienceCost} kWh`, 'âˆ’1.6 kg oxygen'],
+                moonwalk: [`+${settings.moonwalkScienceGain} science`, `âˆ’${settings.moonwalkCost} kWh`, `âˆ’${settings.moonwalkOxygenCost} kg oxygen`, 'âˆ’dose protection'],
+                rest: ['âˆ’1.6 kg oxygen'],
+                build: ['+1 shelter', 'âˆ’1.6 kg oxygen', 'âˆ’science opportunity today'],
+                shelter: ['+storm protection', 'âˆ’1.6 kg oxygen', 'âˆ’science opportunity today'],
               };
-              actionCard(action.title, changes[action.id], () => { const before = state; const oxygen = Number(select.value); state = advanceStormAlert(state, oxygen, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0; record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} → ${state.base.energy} kWh; air ${before.base.air} → ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy); renderDay(); });
+              actionCard(action.title, changes[action.id], () => { const before = state; const oxygen = Number(select.value); state = advanceStormAlert(state, oxygen, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0; record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} â†’ ${state.base.energy} kWh; air ${before.base.air} â†’ ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy); renderDay(); });
             }
           };
           renderDay();
@@ -694,12 +698,12 @@ export class SurvivalScene extends ChapterScene {
         ];
         for (const action of actions) {
           const deltas: Record<ContactAction, readonly string[]> = {
-            lab: [`+${settings.contactDataPerLab} data point`, `−${settings.labScienceCost} kWh`],
-            send: [`+${state.waiting} data points sent`, `−${settings.sendDataCost} kWh`],
-            relay: ['+1 relay transmission', `−${settings.relayBookingCost} kWh`],
+            lab: [`+${settings.contactDataPerLab} data point`, `âˆ’${settings.labScienceCost} kWh`],
+            send: [`+${state.waiting} data points sent`, `âˆ’${settings.sendDataCost} kWh`],
+            relay: ['+1 relay transmission', `âˆ’${settings.relayBookingCost} kWh`],
             rest: ['+0 data points'],
           };
-          const item = actionCard(action.label, deltas[action.id], () => { const before = state; state = advanceContact(state, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'send' ? settings.sendDataCost : action.id === 'relay' ? settings.relayBookingCost : 0; record(action.id, 0, expense, action.label, `Energy ${before.energy} → ${state.energy} kWh; data sent ${before.sent} → ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy); render(); });
+          const item = actionCard(action.label, deltas[action.id], () => { const before = state; state = advanceContact(state, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'send' ? settings.sendDataCost : action.id === 'relay' ? settings.relayBookingCost : 0; record(action.id, 0, expense, action.label, `Energy ${before.energy} â†’ ${state.energy} kWh; data sent ${before.sent} â†’ ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy); render(); });
           item.disabled = !action.available;
         }
         panel.append(factElement('communication.poleHillsBlock'), factElement('communication.relaySatellites'), factElement('communication.radioDelay'));
@@ -735,15 +739,15 @@ export class SurvivalScene extends ChapterScene {
           return;
         }
         paragraph(`Day ${state.day} of ${freshFood.lengthDays}. Cargo was expected on day ${settings.foodExpectedDeliveryDay} and will be one day late.`);
-        paragraph(`Grow lamps: ${settings.plantArea} m² × ${chapter5Facts['food.plantPower'].value} kW/m² × ${settings.lampHours} hours = ${freshFood.lampEnergy} kWh. The low estimate is ${chapter5Facts['food.gramsPerKwh'].range[0]} g per kWh.`);
+        paragraph(`Grow lamps: ${settings.plantArea} mÂ² Ã— ${chapter5Facts['food.plantPower'].value} kW/mÂ² Ã— ${settings.lampHours} hours = ${freshFood.lampEnergy} kWh. The low estimate is ${chapter5Facts['food.gramsPerKwh'].range[0]} g per kWh.`);
         const choices: { id: FoodAction; title: string }[] = [{ id: 'lamps', title: 'Run the grow lamps' }, { id: 'rest', title: 'Rest' }];
         const freshYield = Number((freshFood.lampEnergy * chapter5Facts['food.gramsPerKwh'].range![0]).toFixed(settings.displayDecimals));
         const netPlantWater = Number((freshFood.plantWater * (1 - settings.plantWaterRecovery)).toFixed(settings.displayDecimals));
         for (const choice of choices) {
           const deltas = choice.id === 'lamps'
-            ? [`+${freshYield} g fresh food`, `−${Number(freshFood.lampEnergy.toFixed(settings.displayDecimals))} kWh`, `−${netPlantWater} L water`, `+${state.lampDays + 1 >= settings.experimentLampDays ? settings.experimentScience : 0} science`]
-            : [`+0 g fresh food`, `−${freshFood.dailyFood} kg packed food`, `−${netPlantWater} L water`];
-          actionCard(choice.title, deltas, () => { const before = state; state = advanceFreshFood(state, choice.id); record(choice.id, 0, choice.id === 'lamps' ? freshFood.lampEnergy : 0, choice.title, `Energy ${before.energy} → ${state.energy} kWh; food ${before.food} → ${state.food} kg.`, state.science - before.science, state.energy, settings.foodStartingEnergy); render(); });
+            ? [`+${freshYield} g fresh food`, `âˆ’${Number(freshFood.lampEnergy.toFixed(settings.displayDecimals))} kWh`, `âˆ’${netPlantWater} L water`, `+${state.lampDays + 1 >= settings.experimentLampDays ? settings.experimentScience : 0} science`]
+            : [`+0 g fresh food`, `âˆ’${freshFood.dailyFood} kg packed food`, `âˆ’${netPlantWater} L water`];
+          actionCard(choice.title, deltas, () => { const before = state; state = advanceFreshFood(state, choice.id); record(choice.id, 0, choice.id === 'lamps' ? freshFood.lampEnergy : 0, choice.title, `Energy ${before.energy} â†’ ${state.energy} kWh; food ${before.food} â†’ ${state.food} kg.`, state.science - before.science, state.energy, settings.foodStartingEnergy); render(); });
         }
         panel.append(factElement('food.allFoodFromEarth'), factElement('food.veggie'), factElement('food.leaf'), factElement('food.packedFoodPerDay'), factElement('food.plantPower'), factElement('food.gramsPerKwh'), factElement('food.plantWater'));
       };
@@ -795,13 +799,13 @@ export class SurvivalScene extends ChapterScene {
           { id: 'lab', title: 'Lab science' }, { id: 'rest', title: 'Rest' },
         ];
         const iceChanges: Record<IceAction, readonly string[]> = {
-          dig: [`+${Number((settings.icePerDig * (region === 'haworth' ? settings.haworthIceMultiplier : 1)).toFixed(settings.displayDecimals))} kg ice`, `−${settings.moonwalkCost} kWh`, '−1.6 kg oxygen', '−dose protection'],
-          split: [`+${settings.oxygenPerSplit} kg oxygen`, `−${iceToAir.waterPerBatch} kg ice`, `−${iceToAir.energyPerBatch} kWh`, '−1.6 kg oxygen'],
-          lab: [`+${settings.labScienceGain} science`, `−${settings.labScienceCost} kWh`, '−1.6 kg oxygen'],
-          rest: ['−1.6 kg oxygen'],
+          dig: [`+${Number((settings.icePerDig * (region === 'haworth' ? settings.haworthIceMultiplier : 1)).toFixed(settings.displayDecimals))} kg ice`, `âˆ’${settings.moonwalkCost} kWh`, 'âˆ’1.6 kg oxygen', 'âˆ’dose protection'],
+          split: [`+${settings.oxygenPerSplit} kg oxygen`, `âˆ’${iceToAir.waterPerBatch} kg ice`, `âˆ’${iceToAir.energyPerBatch} kWh`, 'âˆ’1.6 kg oxygen'],
+          lab: [`+${settings.labScienceGain} science`, `âˆ’${settings.labScienceCost} kWh`, 'âˆ’1.6 kg oxygen'],
+          rest: ['âˆ’1.6 kg oxygen'],
         };
         for (const action of actions) {
-          const item = actionCard(action.title, iceChanges[action.id], () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} → ${state.energy} kWh; air ${before.air} → ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); });
+          const item = actionCard(action.title, iceChanges[action.id], () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} â†’ ${state.energy} kWh; air ${before.air} â†’ ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); });
           if (action.id === 'split') item.disabled = state.ice < iceToAir.waterPerBatch;
         }
         panel.append(factElement('moonPlaces.iceUses'), factElement('lifeSupport.splitWater'), factElement('lifeSupport.oxygenEnergyMinimum'), factElement('lifeSupport.oxygenEnergyModel'));
@@ -823,7 +827,7 @@ export class SurvivalScene extends ChapterScene {
       const next = nextChallenge(progress);
       for (const name of trainingOrder) {
         if (replayMode || name === next) button(`Begin ${name}`, () => launch(name));
-        else paragraph(`${name} · ${progress.completed.includes(name) ? 'Complete' : 'Coming next'}`);
+        else paragraph(`${name} Â· ${progress.completed.includes(name) ? 'Complete' : 'Coming next'}`);
       }
       button('Back to regions', showRegions);
     };
@@ -905,7 +909,7 @@ export class SurvivalScene extends ChapterScene {
         const text = document.createElement('p');
         text.textContent = fact.text;
         const sources = document.createElement('small');
-        sources.textContent = `${fact.label} · `;
+        sources.textContent = `${fact.label} Â· `;
         appendSourceLinks(sources, fact.sources);
         item.append(text, sources);
         facts.append(item);
