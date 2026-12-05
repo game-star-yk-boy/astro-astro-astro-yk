@@ -621,14 +621,15 @@ describe('Survival screen navigation', () => {
     expect(navigation.back()).toBe(false);
 
     navigation = new SurvivalNavigation(() => {});
-    const firstChallenge = () => visited.push('first');
-    const nextChallenge = () => visited.push('next');
+    const challengeList = () => visited.push('challenges');
     navigation.visit(sites);
-    navigation.visit(challenges);
-    navigation.visit(firstChallenge);
-    navigation.replace(nextChallenge);
+    navigation.visit(regions);
+    navigation.visit(() => visited.push('landing'));
+    navigation.replace(challengeList);
     expect(navigation.back()).toBe(true);
-    expect(visited[visited.length - 1]).toBe('challenges');
+    expect(visited[visited.length - 1]).toBe('regions');
+    expect(navigation.back()).toBe(true);
+    expect(visited[visited.length - 1]).toBe('sites');
   });
 });
 

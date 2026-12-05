@@ -37,7 +37,7 @@ import equatorImageUrl from '../../../assets/images/apollo11-moonwalker.jpg?url'
 import { regionImages } from './survival/regionImages';
 import { SurvivalNavigation } from './survival/navigation';
 
-type SurvivalScreen = 'sites' | 'regions' | 'challenges' | 'storm' | 'challenge' | 'debrief';
+type SurvivalScreen = 'sites' | 'regions' | 'landing' | 'challenges' | 'storm' | 'challenge' | 'debrief';
 type SurvivalCheckpoint = Readonly<{
   version: 1;
   chosenRegion: RegionId | null;
@@ -83,7 +83,8 @@ function isSurvivalCheckpoint(value: unknown): value is SurvivalCheckpoint {
     || value.progress.completed.length > trainingOrder.length
     || value.progress.finished !== (value.progress.completed.length === trainingOrder.length)
     || typeof value.replayMode !== 'boolean'
-    || !['sites', 'regions', 'challenges', 'storm', 'challenge', 'debrief'].includes(value.screen as string)
+    || !['sites', 'regions', 'landing', 'challenges', 'storm', 'challenge', 'debrief'].includes(value.screen as string)
+    || (value.screen === 'landing' && value.chosenRegion === null)
     || (value.activeChallenge !== null && !trainingOrder.includes(value.activeChallenge as TrainingChallenge))
     || (value.activeStage !== 'planning' && value.activeStage !== 'challenge')
     || (value.stormSun !== 'busy' && value.stormSun !== 'quiet')
@@ -144,6 +145,12 @@ export class SurvivalScene extends ChapterScene {
     panel.setAttribute('aria-labelledby', 'survival-heading');
     host.append(panel);
     this.events.once('shutdown', () => panel.remove());
+    let landingTimer: Phaser.Time.TimerEvent | null = null;
+    const cancelLandingTimer = () => {
+      landingTimer?.remove(false);
+      landingTimer = null;
+    };
+    this.events.once('shutdown', cancelLandingTimer);
     const toolbar = host.querySelector<HTMLElement>('.chapter-toolbar');
     const allMissions = toolbar?.querySelector<HTMLButtonElement>('#back-button');
     const backButton = document.createElement('button');
@@ -155,7 +162,10 @@ export class SurvivalScene extends ChapterScene {
     const navigation = new SurvivalNavigation(() => {
       backButton.hidden = !navigation.canGoBack();
     });
-    backButton.addEventListener('click', () => navigation.back());
+    backButton.addEventListener('click', () => {
+      cancelLandingTimer();
+      navigation.back();
+    });
     this.events.once('shutdown', () => backButton.remove());
 
     const heading = (title: string) => {
@@ -1054,6 +1064,50 @@ export class SurvivalScene extends ChapterScene {
       }
 
     };
+    const showLanding = (regionId: RegionId) => {
+      const region = regions.find((entry) => entry.id === regionId);
+      if (!region) throw new Error(`Unknown Survival region: ${regionId}`);
+      const image = regionImages[regionId];
+      activeScreen = 'landing';
+      activeChallenge = null;
+      saveCheckpoint();
+      heading(`Landing at ${region.name}`);
+      paragraph(`Your training lander is descending toward ${region.name}.`);
+      const scene = document.createElement('figure');
+      scene.className = 'survival-landing-scene';
+      scene.setAttribute('aria-label', `Illustrated landing at ${region.name}`);
+      const terrain = document.createElement('img');
+      terrain.src = image.url;
+      terrain.alt = image.alt;
+      const lander = document.createElement('div');
+      lander.className = 'survival-landing-lander';
+      lander.setAttribute('role', 'img');
+      lander.setAttribute('aria-label', `Illustration of a spacecraft descending toward ${region.name}`);
+      for (const part of ['left-leg', 'right-leg', 'body', 'window', 'flame']) {
+        const element = document.createElement('span');
+        element.className = `survival-lander-${part}`;
+        lander.append(element);
+      }
+      const credit = document.createElement('figcaption');
+      credit.append(document.createTextNode(`${image.caption} - `));
+      const sourceLink = document.createElement('a');
+      sourceLink.href = image.source;
+      sourceLink.target = '_blank';
+      sourceLink.rel = 'noopener noreferrer';
+      sourceLink.textContent = 'NASA/GSFC/Arizona State University';
+      credit.append(sourceLink, document.createTextNode('. Spacecraft descent is an illustration.'));
+      scene.append(terrain, lander, credit);
+      panel.append(scene);
+      button('Skip landing animation', () => {
+        cancelLandingTimer();
+        navigation.replace(showChallenges);
+      });
+      const landingDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 2800;
+      landingTimer = this.time.delayedCall(landingDuration, () => {
+        landingTimer = null;
+        navigation.replace(showChallenges);
+      });
+    };
     const showRegions = () => {
       activeScreen = 'regions';
       activeChallenge = null;
@@ -1123,9 +1177,7 @@ export class SurvivalScene extends ChapterScene {
         select.setAttribute('aria-pressed', String(this.state.chosenRegion === region.id));
         select.addEventListener('click', () => {
           this.state = chooseRegion(this.state, region.id);
-          activeScreen = 'challenges';
-          saveCheckpoint();
-          navigation.visit(showChallenges);
+          navigation.visit(() => showLanding(region.id));
         });
         card.append(select);
         cards.append(card);
@@ -1180,6 +1232,11 @@ export class SurvivalScene extends ChapterScene {
     navigation.reset();
     if (!restored) navigation.visit(showSites);
     else if (restored.screen === 'regions') navigation.visit(showRegions);
+    else if (restored.screen === 'landing') {
+      const region = restored.chosenRegion;
+      if (!region) throw new Error('A saved Survival landing is missing its chosen region.');
+      navigation.visit(() => showLanding(region));
+    }
     else if (restored.screen === 'challenges') navigation.visit(showChallenges);
     else if (restored.screen === 'debrief') navigation.visit(showFinalDebrief);
     else if ((restored.screen === 'challenge' || restored.screen === 'storm') && restored.activeChallenge) {

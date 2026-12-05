@@ -873,7 +873,23 @@ for (const age of ['7-9', '10-12'] as const) {
       await expect(details).toBeHidden();
       await card.getByRole('button', { name: 'More details', exact: true }).click();
       await expect(details).toBeVisible();
+      const selectedImageUrl = await image.getAttribute('src');
+      const selectedImageSource = await card.locator('figcaption a').getAttribute('href');
+      const selectedImageAlt = await image.getAttribute('alt');
+      expect(selectedImageUrl).toBeTruthy();
+      expect(selectedImageSource).toBeTruthy();
+      expect(selectedImageAlt).toBeTruthy();
       await card.getByRole('button', { name: `Choose ${region.name}`, exact: true }).click();
+      const landing = page.getByRole('figure', { name: `Illustrated landing at ${region.name}` });
+      await expect(landing).toBeVisible();
+      await expect(landing.locator('img')).toHaveAttribute('src', selectedImageUrl!);
+      await expect(landing.locator('img')).toHaveAttribute('alt', selectedImageAlt!);
+      await expect(landing.locator('.survival-landing-lander')).toHaveCSS('animation-name', 'survival-lander-descent');
+      await expect(landing.locator('figcaption a')).toHaveAttribute('href', selectedImageSource!);
+      await expect(landing).toContainText('Spacecraft descent is an illustration.');
+      if (region.id === 'haworth') {
+        await page.locator('#survival-site').getByRole('button', { name: 'Skip landing animation' }).click();
+      }
       await expect(page.getByRole('heading', { name: 'Choose a training challenge' })).toBeVisible();
       await expect(page.getByText(`Chosen region: ${region.name}`, { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Begin Into the dark' })).toBeVisible();
