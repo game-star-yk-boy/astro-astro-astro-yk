@@ -16,7 +16,7 @@ export function startIceToAir(region: RegionId, seed: number, alerts?: readonly 
 }
 export function advanceIceToAir(state: IceState, action: IceAction): IceState {
   if (state.ending) throw new Error('Challenge already ended');
-  if (action === 'split' && state.ice < iceToAir.waterPerBatch) throw new Error('Not enough ice to make oxygen');
+  if (action === 'split' && state.ice < iceToAir.icePerBatch) throw new Error('Not enough ice to make oxygen');
   const dug = action === 'dig' ? settings.icePerDig * (state.region === 'haworth' ? settings.haworthIceMultiplier : 1) : 0;
   const oxygen = action === 'split' ? settings.oxygenPerSplit : 0;
   const used = settings.crewCount * lifeSupport.oxygenPerDay.value;
@@ -32,6 +32,6 @@ export function advanceIceToAir(state: IceState, action: IceAction): IceState {
     high ||= impact.ended;
   }
   const ending = high ? 'space-weather' : airRaw <= 0 ? 'air' : energyRaw <= 0 ? 'energy' : state.day === iceToAir.lengthDays ? 'complete' : null;
-  const explanation = action === 'dig' ? `Dug ${round(dug)} kg of ice on a moonwalk; it used ${cost} kWh.` : action === 'split' ? `Melted ${round(iceToAir.waterPerBatch)} kg of ice into water and made ${oxygen} kg oxygen; splitting and melting used ${cost} kWh.` : action === 'lab' ? `Lab science used ${cost} kWh.` : 'The crew rested.';
-  return { ...state, day: state.day + 1, air: Math.max(0, airRaw), energy: Math.max(0, energyRaw), ice: round(state.ice + dug - (action === 'split' ? iceToAir.waterPerBatch : 0)), science: state.science + (action === 'lab' ? settings.labScienceGain : 0), dose: round(state.dose + radiation.doseBusySun.value + eventDose), ending, unknownDose: state.unknownDose || unknown, message: `${explanation} The two astronauts used ${used} kg of oxygen.${eventDose ? ` Space weather added ${eventDose} mSv (game estimate).` : ''}${unknown ? ' Some event doses are unknown and excluded.' : ''}` };
+  const explanation = action === 'dig' ? `Dug ${round(dug)} kg of ice on a moonwalk; it used ${cost} kWh.` : action === 'split' ? `Used a ${iceToAir.icePerBatch} kg ice batch in the training model and made ${oxygen} kg oxygen; splitting and melting used ${cost} kWh.` : action === 'lab' ? `Lab science used ${cost} kWh.` : 'The crew rested.';
+  return { ...state, day: state.day + 1, air: Math.max(0, airRaw), energy: Math.max(0, energyRaw), ice: round(state.ice + dug - (action === 'split' ? iceToAir.icePerBatch : 0)), science: state.science + (action === 'lab' ? settings.labScienceGain : 0), dose: round(state.dose + radiation.doseBusySun.value + eventDose), ending, unknownDose: state.unknownDose || unknown, message: `${explanation} The two astronauts used ${used} kg of oxygen.${eventDose ? ` Space weather added ${eventDose} mSv (game estimate).` : ''}${unknown ? ' Some event doses are unknown and excluded.' : ''}` };
 }

@@ -12,8 +12,10 @@ export function renderSidebar(
   age: AgeRange | null,
   crewCount: number,
 ): void {
-  const ids = [...challenge.main, challenge.extra];
-  if (challenge.main.length !== 2 || new Set(ids).size !== 3) throw new Error('A challenge needs exactly three distinct gauges');
+  const ids = [...challenge.main, challenge.extra, ...(challenge.additional ?? [])];
+  if (challenge.main.length !== 2 || new Set(ids).size !== ids.length) {
+    throw new Error('A challenge needs two main gauges and distinct additional gauges');
+  }
   if (!Number.isFinite(challenge.scienceGoal) || challenge.scienceGoal <= 0 || !Number.isFinite(science)) {
     throw new Error('Science needs a finite score and positive goal');
   }

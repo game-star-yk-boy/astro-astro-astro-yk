@@ -130,10 +130,10 @@ describe('Ice to air', () => {
     const haworth = advanceIceToAir(startIceToAir('haworth', 42, []), 'dig');
     expect(normal.ice).toBe(6.6);
     expect(haworth.ice).toBe(9.9);
-    expect(iceToAir.waterPerBatch).toBe(3.3);
+    expect(iceToAir.icePerBatch).toBe(3);
     expect(iceToAir.energyPerBatch).toBe(47);
     const split = advanceIceToAir(normal, 'split');
-    expect(split.ice).toBe(3.3);
+    expect(split.ice).toBe(3.6);
     expect(split.air).toBe(4.6);
     expect(split.energy).toBe(187);
   });
@@ -503,6 +503,7 @@ describe('P4 settings and gauge text', () => {
     ['food', 18, 20, '5 days left', '18 kg'],
     ['water', 25, 30, 'Available', '25 litres'],
     ['data', 3, 10, 'Waiting to send', '3 points'],
+    ['ice', 6.6, 3.3, 'Available', '6.6 kg'],
   ] as const)('formats %s for both age modes without changing its bar', (id, value, capacity, youngText, olderAmount) => {
     const young = gaugeModel(id, { value, capacity }, '7-9', 2);
     const older = gaugeModel(id, { value, capacity }, '10-12', 2);
@@ -524,6 +525,8 @@ describe('P4 settings and gauge text', () => {
     expect(gaugeModel('air', { value: -1, capacity: 10 }, '7-9', 2)).toMatchObject({ fraction: 0, text: '0 days left' });
     expect(gaugeModel('dose', { value: 9, capacity: 10 }, '7-9', 2).text).toBe('High');
     expect(gaugeModel('data', { value: 0, capacity: 10 }, '7-9', 2).text).toBe('Nothing queued');
+    expect(gaugeModel('ice', { value: 0, capacity: 3.3 }, '10-12', 2).text).toBe('0 kg · Empty');
+    expect(gaugeModel('ice', { value: 3.3, capacity: 3.3 }, '10-12', 2).fraction).toBe(1);
     for (const id of ['air', 'food'] as ResourceId[]) {
       expect(() => gaugeModel(id, { value: 1, capacity: 0 }, '7-9', 2)).toThrow();
       expect(() => gaugeModel(id, { value: NaN, capacity: 10 }, '7-9', 2)).toThrow();

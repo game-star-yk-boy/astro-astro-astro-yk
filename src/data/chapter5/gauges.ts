@@ -5,6 +5,7 @@ export const gaugeDefinitions = {
   food: { title: 'Food', icon: '🍱', unit: 'kg' },
   water: { title: 'Water', icon: '💧', unit: 'litres' },
   data: { title: 'Data to send', icon: '📡', unit: 'points' },
+  ice: { title: 'Ice for next split', icon: '🧊', unit: 'kg' },
 } as const;
 
 export type ResourceId = keyof typeof gaugeDefinitions;
@@ -14,5 +15,6 @@ export type GaugeReading = Readonly<{ value: number; capacity: number }>;
 export type ChallengeGaugeConfig = Readonly<{
   main: readonly [ResourceId, ResourceId];
   extra: ResourceId;
+  additional?: readonly ResourceId[];
   scienceGoal: number;
 }>;

@@ -58,6 +58,7 @@ export const settings = Object.freeze({
   iceStartingEnergy: 200, // Game rule, made up for fun — kWh
   icePerDig: 6.6, // Game rule, made up for fun — kg ice
   haworthIceMultiplier: 1.5, // Game rule, made up for fun — ice per dig
+  icePerSplit: 3, // Game rule, made up for fun — kg ice per oxygen batch
   waterPerOxygen: 1.1, // Game rule, made up for fun — kg water per kg oxygen, approximate chemistry
   oxygenPerSplit: 3, // Game rule, made up for fun — kg oxygen per action
   iceMeltCost: 5, // Game rule, made up for fun — kWh per batch

@@ -394,22 +394,52 @@ test('Ice to air digs and splits oxygen through a six-day challenge', async ({ p
   await page.getByRole('button', { name: 'Near the south pole' }).click();
   await page.getByRole('button', { name: 'Choose Haworth' }).click();
   await page.getByRole('button', { name: 'Begin Ice to air' }).click();
-  await expect(page.locator('.survival-action-card')).toHaveCount(4);
+  await expect(page.locator('.survival-action-card')).toHaveCount(3);
+  const split = page.getByRole('button', { name: /Melt and split/ });
+  await expect(split).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Dig ice/ })).toContainText('+9.9 kg ice');
   await expect(page.getByRole('button', { name: /Dig ice/ })).toContainText('âˆ’10 kWh');
   await expect(page.getByRole('button', { name: /^Dig ice/ }).locator('.survival-action-gain')).toHaveCSS('color', 'rgb(134, 239, 172)');
   await expect(page.getByRole('button', { name: /^Dig ice/ }).locator('.survival-action-cost').first()).toHaveCSS('color', 'rgb(252, 165, 165)');
-  await expect(page.getByRole('button', { name: /Melt and split/ })).toContainText('+3 kg oxygen');
-  await expect(page.getByRole('button', { name: /Melt and split/ })).toContainText('âˆ’47 kWh');
   await expect(page.getByRole('button', { name: /Lab science/ })).toContainText('+1 science');
   await expect(page.locator('.survival-action-consequence')).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Example light pattern' })).toContainText('Day 3: dark');
   await expect(page.getByText(/Haworth had the most ice-friendly ground/)).toBeVisible();
   for (const action of ['Dig ice', 'Melt and split', 'Lab science', 'Lab science', 'Melt and split', 'Lab science']) {
     await page.getByRole('button', { name: new RegExp(`^${action}`) }).click();
+    if (action === 'Dig ice') {
+      await expect(split).toHaveCount(1);
+      await expect(split).toContainText('+3 kg oxygen');
+      await expect(split).toContainText('âˆ’47 kWh');
+    }
   }
   await expect(page.getByText('Challenge complete!')).toBeVisible();
   await page.locator('#survival-back-button').click();
+});
+
+test('Ice to Air shows the ice gauge and only offers splitting when a batch is available', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole' }).click();
+  await page.getByRole('button', { name: 'Choose Nobile Rim 2' }).click();
+  await page.getByRole('button', { name: 'Begin Ice to air' }).click();
+
+  const sidebar = page.getByRole('complementary', { name: 'Challenge resources' });
+  const ice = sidebar.locator('[data-resource="ice"]');
+  await expect(ice.getByRole('progressbar', { name: 'Ice for next split' })).toHaveAttribute('value', '0');
+  await expect(ice.locator('p')).toHaveText('0 kg · Empty');
+  await expect(page.getByRole('button', { name: /Melt and split/ })).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Dig ice/ }).click();
+  await expect(ice.locator('p')).toHaveText('6.6 kg · Available');
+  await expect(page.getByRole('button', { name: /Melt and split/ })).toHaveCount(1);
+  await page.getByRole('button', { name: /Melt and split/ }).click();
+  await expect(ice.locator('p')).toHaveText('3.6 kg · Available');
+  await expect(page.getByRole('button', { name: /Melt and split/ })).toHaveCount(1);
+  await page.getByRole('button', { name: /Melt and split/ }).click();
+  await expect(ice.locator('p')).toHaveText('0.6 kg · Low');
+  await expect(page.getByRole('button', { name: /Melt and split/ })).toHaveCount(0);
 });
 
 test('Fresh food compares the plant harvest with the crew food use', async ({ page }) => {

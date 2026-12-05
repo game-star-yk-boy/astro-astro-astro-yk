@@ -452,8 +452,8 @@ export class SurvivalScene extends ChapterScene {
             const p = document.createElement('p');
             if (getPlayerProfile().ageRange === '10-12') p.textContent = `${gauge.name}: ${gauge.value} ${gauge.unit}`;
             else {
-              const ids: Record<string, ResourceId> = { Energy: 'energy', Air: 'air', Dose: 'dose', Food: 'food', Water: 'water', 'Data to send': 'data' };
-              const capacities: Record<ResourceId, number> = { energy: attempt.challenge === 'Fresh food' ? settings.foodStartingEnergy : attempt.challenge === 'Ice to air' ? settings.iceStartingEnergy : attempt.challenge === 'Can you hear us?' ? settings.contactStartingEnergy : settings.startingEnergy, air: attempt.challenge === 'Ice to air' ? settings.iceStartingAir : settings.startingAir, dose: attempt.challenge === 'Storm alert' ? stormAlert.stormLimit : chapter5Facts['radiation.careerLimit'].value, food: settings.foodStartingSupply + settings.foodDeliveryAmount, water: settings.foodStartingWater, data: settings.scienceGoal };
+              const ids: Record<string, ResourceId> = { Energy: 'energy', Air: 'air', Dose: 'dose', Food: 'food', Water: 'water', 'Data to send': 'data', 'Ice for next split': 'ice' };
+              const capacities: Record<ResourceId, number> = { energy: attempt.challenge === 'Fresh food' ? settings.foodStartingEnergy : attempt.challenge === 'Ice to air' ? settings.iceStartingEnergy : attempt.challenge === 'Can you hear us?' ? settings.contactStartingEnergy : settings.startingEnergy, air: attempt.challenge === 'Ice to air' ? settings.iceStartingAir : settings.startingAir, dose: attempt.challenge === 'Storm alert' ? stormAlert.stormLimit : chapter5Facts['radiation.careerLimit'].value, food: settings.foodStartingSupply + settings.foodDeliveryAmount, water: settings.foodStartingWater, data: settings.scienceGoal, ice: iceToAir.icePerBatch };
               const model = gaugeModel(ids[gauge.name], { value: gauge.value, capacity: capacities[ids[gauge.name]] }, '7-9', settings.crewCount);
               p.textContent = `${model.icon} ${model.title}: ${model.status} `;
               const bar = document.createElement('progress'); bar.max = 1; bar.value = model.fraction; bar.setAttribute('aria-label', model.title); bar.setAttribute('aria-valuetext', model.status); p.append(bar);
@@ -975,6 +975,7 @@ export class SurvivalScene extends ChapterScene {
           air: { value: state.air, capacity: settings.iceStartingAir },
           energy: { value: state.energy, capacity: settings.iceStartingEnergy },
           dose: { value: state.dose, capacity: chapter5Facts['radiation.careerLimit'].value },
+          ice: { value: state.ice, capacity: iceToAir.icePerBatch },
         }, state.science, getPlayerProfile().ageRange, settings.crewCount);
         const layout = document.createElement('div');
         layout.className = 'survival-challenge-layout';
@@ -1006,20 +1007,20 @@ export class SurvivalScene extends ChapterScene {
           challengeParagraph('One study found Haworth had the most ice-friendly ground; this training rule gives 1.5 times as much ice per dig.');
           content.append(factElement('moonPlaces.iceFriendlyGround'));
         }
-        challengeParagraph(`Melt and split: ${iceToAir.waterPerBatch} kg water makes ${settings.oxygenPerSplit} kg oxygen for ${iceToAir.energyPerBatch} kWh, including melting. The water amount is an approximate training rule.`);
+        challengeParagraph(`Melt and split: this training model uses ${iceToAir.icePerBatch} kg of ice for a ${settings.oxygenPerSplit} kg oxygen batch. It is a simplified game rule; splitting and melting uses ${iceToAir.energyPerBatch} kWh.`);
         const actions: { id: IceAction; title: string }[] = [
           { id: 'dig', title: 'Dig ice' }, { id: 'split', title: 'Melt and split' },
           { id: 'lab', title: 'Lab science' }, { id: 'rest', title: 'Rest' },
         ];
         const iceChanges: Record<IceAction, readonly string[]> = {
           dig: [`+${Number((settings.icePerDig * (region === 'haworth' ? settings.haworthIceMultiplier : 1)).toFixed(settings.displayDecimals))} kg ice`, `âˆ’${settings.moonwalkCost} kWh`, 'âˆ’1.6 kg oxygen', 'âˆ’dose protection'],
-          split: [`+${settings.oxygenPerSplit} kg oxygen`, `âˆ’${iceToAir.waterPerBatch} kg ice`, `âˆ’${iceToAir.energyPerBatch} kWh`, 'âˆ’1.6 kg oxygen'],
+          split: [`+${settings.oxygenPerSplit} kg oxygen`, `âˆ’${iceToAir.icePerBatch} kg ice`, `âˆ’${iceToAir.energyPerBatch} kWh`, 'âˆ’1.6 kg oxygen'],
           lab: [`+${settings.labScienceGain} science`, `âˆ’${settings.labScienceCost} kWh`, 'âˆ’1.6 kg oxygen'],
           rest: ['âˆ’1.6 kg oxygen'],
         };
         for (const action of actions) {
-          const item = actionCard(action.title, iceChanges[action.id], () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} â†’ ${state.energy} kWh; air ${before.air} â†’ ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); }, content);
-          if (action.id === 'split') item.disabled = state.ice < iceToAir.waterPerBatch;
+          if (action.id === 'split' && state.ice < iceToAir.icePerBatch) continue;
+          actionCard(action.title, iceChanges[action.id], () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} â†’ ${state.energy} kWh; air ${before.air} â†’ ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); }, content);
         }
         content.append(factElement('moonPlaces.iceUses'), factElement('lifeSupport.splitWater'), factElement('lifeSupport.oxygenEnergyMinimum'), factElement('lifeSupport.oxygenEnergyModel'));
       };
