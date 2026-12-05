@@ -600,40 +600,50 @@ export class SurvivalScene extends ChapterScene {
               air: { value: state.base.air, capacity: settings.startingAir },
               dose: { value: state.stormDose, capacity: stormAlert.stormLimit },
             }, state.science, getPlayerProfile().ageRange, settings.crewCount);
-            panel.append(host);
-            paragraph(`Storm gauge: ${state.stormDose} mSv cumulative (game estimate) Â· Single-storm line: ${stormAlert.stormLimit} mSv Â· Total this mission: ${state.totalDose} mSv.`);
-            if (state.lastMessage) paragraph(state.lastMessage);
+            const layout = document.createElement('div');
+            layout.className = 'survival-challenge-layout';
+            const content = document.createElement('main');
+            content.className = 'survival-challenge-main';
+            layout.append(host, content);
+            panel.append(layout);
+            const challengeParagraph = (text: string) => {
+              const element = document.createElement('p');
+              element.textContent = text;
+              content.append(element);
+            };
+            challengeParagraph(`Storm gauge: ${state.stormDose} mSv cumulative (game estimate) Â· Single-storm line: ${stormAlert.stormLimit} mSv Â· Total this mission: ${state.totalDose} mSv.`);
+            if (state.lastMessage) challengeParagraph(state.lastMessage);
             if (state.ended) {
               const failed = isMissionFailure(state.ending === 'Challenge complete!', state.science);
               if (failed) missionFailedBanner();
-              paragraph(state.ending === 'Challenge complete!' && state.science === 0
+              challengeParagraph(state.ending === 'Challenge complete!' && state.science === 0
                 ? 'The crew returned safely, but earned no science points.'
                 : state.ending ?? '');
-              paragraph(`Debrief: planned cosmic dose ${estimate.cosmic} mSv; simulated dose ${state.totalDose} mSv because daily cosmic rays and estimated storm doses accumulated.${state.unknownDose ? ' Some event doses were unknown, so the total is incomplete.' : ''}`);
-              if (state.safetyPraise) paragraph('With the information you had, keeping the crew safe was a smart choice. It cost one day of science.');
+              challengeParagraph(`Debrief: planned cosmic dose ${estimate.cosmic} mSv; simulated dose ${state.totalDose} mSv because daily cosmic rays and estimated storm doses accumulated.${state.unknownDose ? ' Some event doses were unknown, so the total is incomplete.' : ''}`);
+              if (state.safetyPraise) challengeParagraph('With the information you had, keeping the crew safe was a smart choice. It cost one day of science.');
               appendCommonDebrief();
               return;
             }
             const day = state.base.day;
-            paragraph(`Day ${day} of ${stormAlert.lengthDays}. Shelter ${state.built ? 'built' : 'not built'}.`);
-            paragraph('Building a shelter stacks water bags around the bunks and costs the dayâ€™s science. Taking shelter also costs the dayâ€™s science.');
+            challengeParagraph(`Day ${day} of ${stormAlert.lengthDays}. Shelter ${state.built ? 'built' : 'not built'}.`);
+            challengeParagraph('Building a shelter stacks water bags around the bunks and costs the dayâ€™s science. Taking shelter also costs the dayâ€™s science.');
             const warnings = state.alerts.filter(alert => alert.arrivalDay === day);
             const forecastEvents = new Map(state.alerts.filter(alert => alert.warningDay === day).map(alert => [alert.flareId, alert]));
             for (const forecast of forecastEvents.values()) {
-              paragraph(`Space weather alert: ${forecast.level ?? 'solar'} storm expected tomorrow.`);
+              challengeParagraph(`Space weather alert: ${forecast.level ?? 'solar'} storm expected tomorrow.`);
             }
-            if (warnings.some(alert => alert.kind === 'storm')) paragraph('A space weather storm is happening today.');
+            if (warnings.some(alert => alert.kind === 'storm')) challengeParagraph('A space weather storm is happening today.');
             const oxygenChoiceLabel = document.createElement('label');
             oxygenChoiceLabel.htmlFor = 'storm-oxygen-choice';
             oxygenChoiceLabel.textContent = 'How many kilograms of oxygen should we make today?';
-            panel.append(oxygenChoiceLabel);
+            content.append(oxygenChoiceLabel);
             const select = document.createElement('select');
             select.id = 'storm-oxygen-choice';
             select.setAttribute('aria-label', 'Oxygen to make today (kg)');
             for (const amount of settings.oxygenChoices) {
               const option = document.createElement('option'); option.value = String(amount); option.textContent = `${amount} kg`; select.append(option);
             }
-            panel.append(select);
+            content.append(select);
             const actions: { id: StormAction; title: string }[] = [
               { id: 'lab', title: 'Lab science' }, { id: 'moonwalk', title: 'Moonwalk for science' }, { id: 'rest', title: 'Rest' },
               ...(!state.built ? [{ id: 'build' as const, title: 'Build the shelter' }] : []),
@@ -647,9 +657,9 @@ export class SurvivalScene extends ChapterScene {
                 build: ['+1 shelter', 'âˆ’1.6 kg oxygen', 'âˆ’science opportunity today'],
                 shelter: ['+storm protection', 'âˆ’1.6 kg oxygen', 'âˆ’science opportunity today'],
               };
-              actionCard(action.title, changes[action.id], () => { const before = state; const oxygen = Number(select.value); state = advanceStormAlert(state, oxygen, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0; record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} â†’ ${state.base.energy} kWh; air ${before.base.air} â†’ ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy); renderDay(); });
+              actionCard(action.title, changes[action.id], () => { const before = state; const oxygen = Number(select.value); state = advanceStormAlert(state, oxygen, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0; record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} â†’ ${state.base.energy} kWh; air ${before.base.air} â†’ ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy); renderDay(); }, content);
             }
-            for (const id of stormAlertFactIds(state.plan.sun)) panel.append(factElement(id));
+            for (const id of stormAlertFactIds(state.plan.sun)) content.append(factElement(id));
           };
           renderDay();
         });
@@ -664,6 +674,23 @@ export class SurvivalScene extends ChapterScene {
       const render = () => {
         heading(canYouHearUs.title);
         progressStrip('Can you hear us?'); appendTrainingLog();
+        const sidebar = document.createElement('div');
+        renderSidebar(sidebar, canYouHearUs.gauges, {
+          data: { value: state.waiting, capacity: settings.scienceGoal },
+          energy: { value: state.energy, capacity: settings.contactStartingEnergy },
+          dose: { value: state.dose, capacity: chapter5Facts['radiation.careerLimit'].value },
+        }, state.sent, getPlayerProfile().ageRange, settings.crewCount);
+        const layout = document.createElement('div');
+        layout.className = 'survival-challenge-layout';
+        const content = document.createElement('main');
+        content.className = 'survival-challenge-main';
+        layout.append(sidebar, content);
+        panel.append(layout);
+        const challengeParagraph = (text: string) => {
+          const element = document.createElement('p');
+          element.textContent = text;
+          content.append(element);
+        };
         const timeline = document.createElement('ol');
         timeline.className = 'survival-light-timeline';
         timeline.setAttribute('aria-label', 'Earth contact timeline');
@@ -672,34 +699,27 @@ export class SurvivalScene extends ChapterScene {
           item.textContent = `Day ${day}: ${contactDays(region).includes(day) ? 'Earth in view' : 'blocked'}`;
           timeline.append(item);
         }
-        panel.append(timeline);
-        paragraph('An example, not a forecast.');
-        if (region === 'malapart-massif') { paragraph(factText('moonPlaces.malpertEarthView', getPlayerProfile().ageRange)); paragraph('Five of six days is a training rule.'); }
-        else if (region === 'nobile-rim-2') { paragraph(factText('moonPlaces.nobileRim2EarthView', getPlayerProfile().ageRange)); paragraph('One study, at one spot.'); }
-        else paragraph('An example, not real data for this region.');
-        const sidebar = document.createElement('div');
-        renderSidebar(sidebar, canYouHearUs.gauges, {
-          data: { value: state.waiting, capacity: settings.scienceGoal },
-          energy: { value: state.energy, capacity: settings.contactStartingEnergy },
-          dose: { value: state.dose, capacity: chapter5Facts['radiation.careerLimit'].value },
-        }, state.sent, getPlayerProfile().ageRange, settings.crewCount);
-        panel.append(sidebar);
-        if (state.message) paragraph(state.message);
+        content.append(timeline);
+        challengeParagraph('An example, not a forecast.');
+        if (region === 'malapart-massif') { challengeParagraph(factText('moonPlaces.malpertEarthView', getPlayerProfile().ageRange)); challengeParagraph('Five of six days is a training rule.'); }
+        else if (region === 'nobile-rim-2') { challengeParagraph(factText('moonPlaces.nobileRim2EarthView', getPlayerProfile().ageRange)); challengeParagraph('One study, at one spot.'); }
+        else challengeParagraph('An example, not real data for this region.');
+        if (state.message) challengeParagraph(state.message);
         if (state.ended) {
           const failed = isMissionFailure(state.ending === 'complete', state.sent);
           if (failed) missionFailedBanner();
-          paragraph(state.ending === 'complete' && state.sent === 0
+          challengeParagraph(state.ending === 'complete' && state.sent === 0
             ? 'The crew returned safely, but no science data reached Earth.'
             : state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
-          paragraph(`Data sent to Earth: ${state.sent}. ${state.sent === 0 ? 'Your science stayed on the Moon.' : state.sent >= settings.scienceGoal ? 'Science goal reached!' : 'Some science did not reach Earth.'}`);
-          if (state.unknownDose) paragraph('Some particle-event doses were unknown, so the dose total is incomplete.');
+          challengeParagraph(`Data sent to Earth: ${state.sent}. ${state.sent === 0 ? 'Your science stayed on the Moon.' : state.sent >= settings.scienceGoal ? 'Science goal reached!' : 'Some science did not reach Earth.'}`);
+          if (state.unknownDose) challengeParagraph('Some particle-event doses were unknown, so the dose total is incomplete.');
           appendCommonDebrief();
           return;
         }
         const inView = contactDays(region).includes(state.day);
-        paragraph(`Day ${state.day} of ${canYouHearUs.lengthDays}: ${inView ? 'Earth in view' : 'Earth blocked'}.`);
-        if (contactWarning(state)) { paragraph('Mission Control: space weather alert.'); paragraph(factText('communication.radioDelay', getPlayerProfile().ageRange)); }
-        if (state.relay) paragraph('One relay transmission is booked for a blocked day.');
+        challengeParagraph(`Day ${state.day} of ${canYouHearUs.lengthDays}: ${inView ? 'Earth in view' : 'Earth blocked'}.`);
+        if (contactWarning(state)) { challengeParagraph('Mission Control: space weather alert.'); challengeParagraph(factText('communication.radioDelay', getPlayerProfile().ageRange)); }
+        if (state.relay) challengeParagraph('One relay transmission is booked for a blocked day.');
         const actions: { id: ContactAction; label: string; available: boolean }[] = [
           { id: 'lab', label: 'Lab science', available: true },
           { id: 'send', label: 'Send data', available: inView || state.relay },
@@ -713,12 +733,12 @@ export class SurvivalScene extends ChapterScene {
             relay: ['+1 relay transmission', `âˆ’${settings.relayBookingCost} kWh`],
             rest: ['+0 data points'],
           };
-          const item = actionCard(action.label, deltas[action.id], () => { const before = state; state = advanceContact(state, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'send' ? settings.sendDataCost : action.id === 'relay' ? settings.relayBookingCost : 0; record(action.id, 0, expense, action.label, `Energy ${before.energy} â†’ ${state.energy} kWh; data sent ${before.sent} â†’ ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy); render(); });
+          const item = actionCard(action.label, deltas[action.id], () => { const before = state; state = advanceContact(state, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'send' ? settings.sendDataCost : action.id === 'relay' ? settings.relayBookingCost : 0; record(action.id, 0, expense, action.label, `Energy ${before.energy} â†’ ${state.energy} kWh; data sent ${before.sent} â†’ ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy); render(); }, content);
           item.disabled = !action.available;
         }
-        panel.append(factElement('communication.poleHillsBlock'), factElement('communication.relaySatellites'), factElement('communication.radioDelay'));
-        if (region === 'malapart-massif') panel.append(factElement('moonPlaces.malpertEarthView'));
-        if (region === 'nobile-rim-2') panel.append(factElement('moonPlaces.nobileRim2EarthView'));
+        content.append(factElement('communication.poleHillsBlock'), factElement('communication.relaySatellites'), factElement('communication.radioDelay'));
+        if (region === 'malapart-massif') content.append(factElement('moonPlaces.malpertEarthView'));
+        if (region === 'nobile-rim-2') content.append(factElement('moonPlaces.nobileRim2EarthView'));
       };
       render();
     };
@@ -734,21 +754,31 @@ export class SurvivalScene extends ChapterScene {
           energy: { value: state.energy, capacity: settings.foodStartingEnergy },
           water: { value: state.water, capacity: settings.foodStartingWater },
         }, state.science, getPlayerProfile().ageRange, settings.crewCount);
-        panel.append(sidebar);
-        if (state.message) paragraph(getPlayerProfile().ageRange === '10-12' ? state.message : 'Your choices changed the food, water and energy supplies. Check the bars.');
+        const layout = document.createElement('div');
+        layout.className = 'survival-challenge-layout';
+        const content = document.createElement('main');
+        content.className = 'survival-challenge-main';
+        layout.append(sidebar, content);
+        panel.append(layout);
+        const challengeParagraph = (text: string) => {
+          const element = document.createElement('p');
+          element.textContent = text;
+          content.append(element);
+        };
+        if (state.message) challengeParagraph(getPlayerProfile().ageRange === '10-12' ? state.message : 'Your choices changed the food, water and energy supplies. Check the bars.');
         if (state.ending) {
           const failed = isMissionFailure(state.ending === 'complete', state.science);
           if (failed) missionFailedBanner();
-          paragraph(state.ending === 'complete' && state.science === 0
+          challengeParagraph(state.ending === 'complete' && state.science === 0
             ? 'The crew finished the challenge but earned no science points.'
             : state.ending === 'complete' ? 'Challenge complete!' : state.ending === 'food' ? 'Mission ended early: the crew flew home safely before the food ran out.' : `Mission ended early: the crew flew home safely because ${state.ending} ran low.`);
-          paragraph(`Debrief: the plants grew ${Number((state.freshGrown * 1000).toFixed(1))} g, while the crew used ${state.crewAte} kg of packed food, because the small plant box produces only a little food for the energy it uses.`);
-          if (getPlayerProfile().ageRange === '10-12') panel.append(factElement('food.cropAreaFullDiet'));
+          challengeParagraph(`Debrief: the plants grew ${Number((state.freshGrown * 1000).toFixed(1))} g, while the crew used ${state.crewAte} kg of packed food, because the small plant box produces only a little food for the energy it uses.`);
+          if (getPlayerProfile().ageRange === '10-12') content.append(factElement('food.cropAreaFullDiet'));
           appendCommonDebrief();
           return;
         }
-        paragraph(`Day ${state.day} of ${freshFood.lengthDays}. Cargo was expected on day ${settings.foodExpectedDeliveryDay} and will be one day late.`);
-        paragraph(`Grow lamps: ${settings.plantArea} mÂ² Ã— ${chapter5Facts['food.plantPower'].value} kW/mÂ² Ã— ${settings.lampHours} hours = ${freshFood.lampEnergy} kWh. The low estimate is ${chapter5Facts['food.gramsPerKwh'].range[0]} g per kWh.`);
+        challengeParagraph(`Day ${state.day} of ${freshFood.lengthDays}. Cargo was expected on day ${settings.foodExpectedDeliveryDay} and will be one day late.`);
+        challengeParagraph(`Grow lamps: ${settings.plantArea} mÂ² Ã— ${chapter5Facts['food.plantPower'].value} kW/mÂ² Ã— ${settings.lampHours} hours = ${freshFood.lampEnergy} kWh. The low estimate is ${chapter5Facts['food.gramsPerKwh'].range[0]} g per kWh.`);
         const choices: { id: FoodAction; title: string }[] = [{ id: 'lamps', title: 'Run the grow lamps' }, { id: 'rest', title: 'Rest' }];
         const freshYield = Number((freshFood.lampEnergy * chapter5Facts['food.gramsPerKwh'].range![0]).toFixed(settings.displayDecimals));
         const netPlantWater = Number((freshFood.plantWater * (1 - settings.plantWaterRecovery)).toFixed(settings.displayDecimals));
@@ -756,9 +786,9 @@ export class SurvivalScene extends ChapterScene {
           const deltas = choice.id === 'lamps'
             ? [`+${freshYield} g fresh food`, `âˆ’${Number(freshFood.lampEnergy.toFixed(settings.displayDecimals))} kWh`, `âˆ’${netPlantWater} L water`, `+${state.lampDays + 1 >= settings.experimentLampDays ? settings.experimentScience : 0} science`]
             : [`+0 g fresh food`, `âˆ’${freshFood.dailyFood} kg packed food`, `âˆ’${netPlantWater} L water`];
-          actionCard(choice.title, deltas, () => { const before = state; state = advanceFreshFood(state, choice.id); record(choice.id, 0, choice.id === 'lamps' ? freshFood.lampEnergy : 0, choice.title, `Energy ${before.energy} â†’ ${state.energy} kWh; food ${before.food} â†’ ${state.food} kg.`, state.science - before.science, state.energy, settings.foodStartingEnergy); render(); });
+          actionCard(choice.title, deltas, () => { const before = state; state = advanceFreshFood(state, choice.id); record(choice.id, 0, choice.id === 'lamps' ? freshFood.lampEnergy : 0, choice.title, `Energy ${before.energy} â†’ ${state.energy} kWh; food ${before.food} â†’ ${state.food} kg.`, state.science - before.science, state.energy, settings.foodStartingEnergy); render(); }, content);
         }
-        panel.append(factElement('food.allFoodFromEarth'), factElement('food.veggie'), factElement('food.leaf'), factElement('food.packedFoodPerDay'), factElement('food.plantPower'), factElement('food.gramsPerKwh'), factElement('food.plantWater'));
+        content.append(factElement('food.allFoodFromEarth'), factElement('food.veggie'), factElement('food.leaf'), factElement('food.packedFoodPerDay'), factElement('food.plantPower'), factElement('food.gramsPerKwh'), factElement('food.plantWater'));
       };
       render();
     };
@@ -775,33 +805,43 @@ export class SurvivalScene extends ChapterScene {
         for (let day = 1; day <= iceToAir.lengthDays; day++) {
           const item = document.createElement('li'); item.textContent = `Day ${day}: ${isDark(day) ? 'dark' : 'sunny'}`; timeline.append(item);
         }
-        panel.append(timeline);
-        paragraph('An example, not a forecast.');
         const sidebar = document.createElement('div');
         renderSidebar(sidebar, iceToAir.gauges, {
           air: { value: state.air, capacity: settings.iceStartingAir },
           energy: { value: state.energy, capacity: settings.iceStartingEnergy },
           dose: { value: state.dose, capacity: chapter5Facts['radiation.careerLimit'].value },
         }, state.science, getPlayerProfile().ageRange, settings.crewCount);
-        panel.append(sidebar);
-        if (state.message) paragraph(state.message);
+        const layout = document.createElement('div');
+        layout.className = 'survival-challenge-layout';
+        const content = document.createElement('main');
+        content.className = 'survival-challenge-main';
+        layout.append(sidebar, content);
+        panel.append(layout);
+        const challengeParagraph = (text: string) => {
+          const element = document.createElement('p');
+          element.textContent = text;
+          content.append(element);
+        };
+        content.append(timeline);
+        challengeParagraph('An example, not a forecast.');
+        if (state.message) challengeParagraph(state.message);
         if (state.ending) {
           const failed = isMissionFailure(state.ending === 'complete', state.science);
           if (failed) missionFailedBanner();
-          paragraph(state.ending === 'complete' && state.science === 0
+          challengeParagraph(state.ending === 'complete' && state.science === 0
             ? 'The crew finished the challenge but earned no science points.'
             : state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
-          if (state.unknownDose) paragraph('Some event doses were unknown, so the dose total is incomplete.');
+          if (state.unknownDose) challengeParagraph('Some event doses were unknown, so the dose total is incomplete.');
           appendCommonDebrief();
           return;
         }
-        paragraph(`Day ${state.day} of ${iceToAir.lengthDays}. Ice: ${state.ice} kg.`);
-        if (state.alerts.some(alert => alert.warningDay === state.day || alert.arrivalDay === state.day)) paragraph('Space weather alert: a moonwalk can add radiation dose.');
+        challengeParagraph(`Day ${state.day} of ${iceToAir.lengthDays}. Ice: ${state.ice} kg.`);
+        if (state.alerts.some(alert => alert.warningDay === state.day || alert.arrivalDay === state.day)) challengeParagraph('Space weather alert: a moonwalk can add radiation dose.');
         if (region === 'haworth') {
-          paragraph('One study found Haworth had the most ice-friendly ground; this training rule gives 1.5 times as much ice per dig.');
-          panel.append(factElement('moonPlaces.iceFriendlyGround'));
+          challengeParagraph('One study found Haworth had the most ice-friendly ground; this training rule gives 1.5 times as much ice per dig.');
+          content.append(factElement('moonPlaces.iceFriendlyGround'));
         }
-        paragraph(`Melt and split: ${iceToAir.waterPerBatch} kg water makes ${settings.oxygenPerSplit} kg oxygen for ${iceToAir.energyPerBatch} kWh, including melting. The water amount is an approximate training rule.`);
+        challengeParagraph(`Melt and split: ${iceToAir.waterPerBatch} kg water makes ${settings.oxygenPerSplit} kg oxygen for ${iceToAir.energyPerBatch} kWh, including melting. The water amount is an approximate training rule.`);
         const actions: { id: IceAction; title: string }[] = [
           { id: 'dig', title: 'Dig ice' }, { id: 'split', title: 'Melt and split' },
           { id: 'lab', title: 'Lab science' }, { id: 'rest', title: 'Rest' },
@@ -813,10 +853,10 @@ export class SurvivalScene extends ChapterScene {
           rest: ['âˆ’1.6 kg oxygen'],
         };
         for (const action of actions) {
-          const item = actionCard(action.title, iceChanges[action.id], () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} â†’ ${state.energy} kWh; air ${before.air} â†’ ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); });
+          const item = actionCard(action.title, iceChanges[action.id], () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} â†’ ${state.energy} kWh; air ${before.air} â†’ ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); }, content);
           if (action.id === 'split') item.disabled = state.ice < iceToAir.waterPerBatch;
         }
-        panel.append(factElement('moonPlaces.iceUses'), factElement('lifeSupport.splitWater'), factElement('lifeSupport.oxygenEnergyMinimum'), factElement('lifeSupport.oxygenEnergyModel'));
+        content.append(factElement('moonPlaces.iceUses'), factElement('lifeSupport.splitWater'), factElement('lifeSupport.oxygenEnergyMinimum'), factElement('lifeSupport.oxygenEnergyModel'));
       };
       render();
     };

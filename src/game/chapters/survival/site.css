@@ -28,6 +28,7 @@
 .survival-light-note{display:block;max-width:850px}
 .survival-challenge-layout{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
 .survival-challenge-main{min-width:0}
+.survival-challenge-layout>:first-child{position:sticky;top:16px}
 .survival-challenge-main h2{font-size:26px;margin:18px 0 10px}
 .survival-challenge-main ul{max-width:none;padding-left:26px;list-style:disc}
 .survival-challenge-main li{background:transparent;border:0;padding:4px;margin:4px 0}
@@ -39,7 +40,7 @@
 .survival-challenge-sources{border-top:1px solid #3a6480;margin-top:32px;padding-top:20px}
 .survival-challenge-sources .survival-region-fact{display:inline-block;vertical-align:top;max-width:240px;margin-right:24px}
 .survival-challenge-sources .survival-region-fact p{font-size:14px}
-@media(max-width:700px){.survival-challenge-layout{grid-template-columns:1fr}}
+@media(max-width:700px){.survival-challenge-layout{grid-template-columns:1fr}.survival-challenge-layout>:first-child{position:static}}
 .survival-panel .survival-log-button{position:fixed;right:20px;bottom:20px;width:auto;z-index:2;margin:0;padding:12px 18px}
 .survival-log{position:fixed;right:20px;bottom:85px;z-index:2;max-height:50vh;overflow:auto;width:min(460px,calc(100vw - 40px));padding:18px;background:#102840;border:2px solid #9efaf0;border-radius:12px}
 .survival-log[hidden]{display:none}

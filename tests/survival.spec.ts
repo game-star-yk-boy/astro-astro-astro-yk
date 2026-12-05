@@ -126,6 +126,42 @@ test('standardized Survival Back follows one previous screen at a time', async (
   await expect(page.getByRole('heading', { name: 'Where will you train?' })).toBeVisible();
 });
 
+test('Survival challenges switch between stacked mobile and side-by-side laptop layouts', async ({ page }) => {
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose Haworth', exact: true }).click();
+  await page.getByRole('button', { name: 'Begin Into the dark' }).click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose Haworth', exact: true }).click();
+  await page.getByRole('button', { name: 'Begin Into the dark' }).click();
+  const mobileLayout = page.locator('.survival-challenge-layout');
+  const mobileSidebar = mobileLayout.locator(':scope > :first-child');
+  const mobileMain = page.locator('.survival-challenge-main');
+  await expect(mobileLayout).toBeVisible();
+  await expect(mobileSidebar.locator('.survival-sidebar')).toBeVisible();
+  await expect(mobileMain).toBeVisible();
+  expect(await mobileLayout.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(1);
+  await expect(mobileSidebar).toHaveCSS('position', 'static');
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(mobileLayout).toBeVisible();
+  await expect(mobileSidebar.locator('.survival-sidebar')).toBeVisible();
+  await expect(mobileMain).toBeVisible();
+  expect(await mobileLayout.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+  await expect(mobileSidebar).toHaveCSS('position', 'sticky');
+  const sidebarBox = await mobileSidebar.boundingBox();
+  const mainBox = await mobileMain.boundingBox();
+  expect(sidebarBox).not.toBeNull();
+  expect(mainBox).not.toBeNull();
+  expect(mainBox!.x).toBeGreaterThan(sidebarBox!.x);
+});
+
 for (const age of ['7-9', '10-12'] as const) {
   test(`Storm Alert keeps its sourced facts visible during play for age ${age}`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));

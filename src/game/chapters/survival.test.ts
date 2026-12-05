@@ -7,6 +7,7 @@ import { sources } from '../../facts/sources';
 import { chapter5SourceLinks } from './survival/sourceLinks';
 import { stormAlertFactIds } from './survival/challengeFacts';
 import { SurvivalNavigation } from './survival/navigation';
+import { survivalLayoutMode, SURVIVAL_STACKED_LAYOUT_MAX_WIDTH } from './survival/layout';
 import { allFacts, lifeSupport, radiation } from '../../facts';
 import { food } from '../../facts/food';
 import type { Fact } from '../../facts/types';
@@ -608,6 +609,16 @@ describe('Survival screen navigation', () => {
     navigation.replace(nextChallenge);
     expect(navigation.back()).toBe(true);
     expect(visited[visited.length - 1]).toBe('challenges');
+  });
+});
+
+describe('Survival responsive challenge layout', () => {
+  it('stacks small screens and uses side-by-side from the 701px tablet breakpoint', () => {
+    expect(survivalLayoutMode(390)).toBe('stacked');
+    expect(survivalLayoutMode(SURVIVAL_STACKED_LAYOUT_MAX_WIDTH)).toBe('stacked');
+    expect(survivalLayoutMode(SURVIVAL_STACKED_LAYOUT_MAX_WIDTH + 1)).toBe('side-by-side');
+    expect(survivalLayoutMode(1024)).toBe('side-by-side');
+    expect(() => survivalLayoutMode(0)).toThrow();
   });
 });
 
