@@ -24,6 +24,7 @@
 .survival-region-card h3{font-size:18px;color:#9efaf0}
 .survival-region-card .survival-region-note{font-size:15px;border-left:3px solid #9efaf0;padding-left:12px}
 .survival-region-card button{margin-top:auto;width:100%}
+.survival-region-card .survival-region-details-toggle{margin-top:16px}
 .survival-region-card button[aria-pressed=true]{border-color:#9efaf0;background:#1d4c5d}
 .survival-light-note{display:block;max-width:850px}
 .survival-challenge-layout{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}

@@ -626,6 +626,13 @@ describe('Survival responsive challenge layout', () => {
 });
 
 describe('South pole regions', () => {
+  it('provides a concise summary for every selectable region', () => {
+    expect(regions).toHaveLength(4);
+    for (const region of regions) {
+      expect(region.summary.trim()).not.toBe('');
+      expect(region.summary.length).toBeLessThan(120);
+    }
+  });
   it('references existing source facts for every card and named training effect', () => {
     for (const region of regions) {
       for (const id of [...region.factIds, region.effect.basedOn]) {

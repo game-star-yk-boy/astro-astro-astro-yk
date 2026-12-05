@@ -788,24 +788,37 @@ for (const age of ['7-9', '10-12'] as const) {
       await expect(image).toHaveAttribute('alt', /.+/);
       await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
       await expect(card.locator('figcaption a')).toHaveAttribute('href', /^https:\/\/(data\.)?lroc\.im-ldi\.com\//);
+      await expect(card.locator('.survival-region-summary')).toHaveText(region.summary);
+      const details = card.locator('.survival-region-details');
+      const detailsButton = card.getByRole('button', { name: 'More details', exact: true });
+      await expect(details).toBeHidden();
+      await expect(detailsButton).toHaveAttribute('aria-expanded', 'false');
+      await detailsButton.click();
+      await expect(details).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Show less', exact: true })).toHaveAttribute('aria-expanded', 'true');
       for (const id of region.factIds) {
         const fact = chapter5Facts[id];
-        const displayed = card.locator(`[data-fact-id="${id}"]`);
+        const displayed = details.locator(`[data-fact-id="${id}"]`);
         const expected = age === '7-9' && id === 'moonPlaces.iceFriendlyGround'
-          ? 'ðŸ”­ One study found Haworth had the most ice-friendly ground of the regions it compared.'
+          ? '🔭 One study found Haworth had the most ice-friendly ground of the regions it compared.'
           : age === '7-9' ? fact.young : fact.older;
         await expect(displayed.locator('p')).toHaveText(expected);
         await expect(displayed.locator('strong')).toHaveText(LABEL_WORDS[fact.label]);
+        await expect(displayed.locator('a')).toHaveCount(fact.sources.length);
       }
       if (region.id === 'nobile-rim-2') {
-        await expect(card.getByText('This study describes one spot, not the whole region.')).toBeVisible();
+        await expect(details.getByText('This study describes one spot, not the whole region.')).toBeVisible();
       }
+      await card.getByRole('button', { name: 'Show less', exact: true }).click();
+      await expect(details).toBeHidden();
+      await card.getByRole('button', { name: 'More details', exact: true }).click();
+      await expect(details).toBeVisible();
       await card.getByRole('button', { name: `Choose ${region.name}`, exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Choose a training challenge' })).toBeVisible();
       await expect(page.getByText(`Chosen region: ${region.name}`, { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Begin Into the dark' })).toBeVisible();
       await page.locator('#survival-back-button').click();
-      await expect(card.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+      await expect(card.getByRole('button', { name: `Choose ${region.name}`, exact: true })).toHaveAttribute('aria-pressed', 'true');
     }
     await page.getByRole('button', { name: 'All missions' }).click();
     await openMission(page, 'survival');

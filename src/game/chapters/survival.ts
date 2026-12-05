@@ -919,13 +919,31 @@ export class SurvivalScene extends ChapterScene {
         sourceLink.textContent = 'NASA/GSFC/Arizona State University';
         credit.append(document.createTextNode(`${regionImage.caption} - `), sourceLink);
         picture.append(image, credit);
-        card.append(name, picture);
-        for (const id of region.factIds) card.append(factElement(id));
+        const summary = document.createElement('p');
+        summary.className = 'survival-region-summary';
+        summary.textContent = region.summary;
+        const detailsButton = document.createElement('button');
+        detailsButton.type = 'button';
+        detailsButton.className = 'survival-region-details-toggle';
+        detailsButton.textContent = 'More details';
+        detailsButton.setAttribute('aria-expanded', 'false');
+        const details = document.createElement('div');
+        details.id = `survival-region-details-${region.id}`;
+        details.className = 'survival-region-details';
+        details.hidden = true;
+        detailsButton.setAttribute('aria-controls', details.id);
+        detailsButton.addEventListener('click', () => {
+          details.hidden = !details.hidden;
+          detailsButton.setAttribute('aria-expanded', String(!details.hidden));
+          detailsButton.textContent = details.hidden ? 'More details' : 'Show less';
+        });
+        card.append(name, picture, summary, detailsButton, details);
+        for (const id of region.factIds) details.append(factElement(id));
         if ('note' in region) {
           const note = document.createElement('p');
           note.className = 'survival-region-note';
           note.textContent = region.note;
-          card.append(note);
+          details.append(note);
         }
         const effectsTitle = document.createElement('h3');
         effectsTitle.textContent = 'What this changes in your training';
@@ -933,6 +951,7 @@ export class SurvivalScene extends ChapterScene {
         effect.textContent = region.effect.description;
         const assumption = document.createElement('small');
         assumption.textContent = 'Training rule inspired by the facts.';
+        details.append(effectsTitle, effect, assumption);
         const select = document.createElement('button');
         select.type = 'button';
         select.textContent = `Choose ${region.name}`;
@@ -941,7 +960,7 @@ export class SurvivalScene extends ChapterScene {
           this.state = chooseRegion(this.state, region.id);
           navigation.visit(showChallenges);
         });
-        card.append(effectsTitle, effect, assumption, select);
+        card.append(select);
         cards.append(card);
       }
       panel.append(cards);
