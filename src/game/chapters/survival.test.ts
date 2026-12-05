@@ -6,6 +6,7 @@ import { chapter5Data } from '../../data/chapter5/data-screen';
 import { sources } from '../../facts/sources';
 import { chapter5SourceLinks } from './survival/sourceLinks';
 import { stormAlertFactIds } from './survival/challengeFacts';
+import { SurvivalNavigation } from './survival/navigation';
 import { allFacts, lifeSupport, radiation } from '../../facts';
 import { food } from '../../facts/food';
 import type { Fact } from '../../facts/types';
@@ -576,6 +577,37 @@ describe('Storm Alert facts', () => {
       expect(factText(id, '10-12')).toBe(chapter5Facts[id].older);
       expect(chapter5SourceLinks(chapter5Facts[id].sources)).toHaveLength(chapter5Facts[id].sources.length);
     }
+  });
+});
+
+describe('Survival screen navigation', () => {
+  it('uses one-step back history and replaces forward challenge screens', () => {
+    const visited: string[] = [];
+    let navigation = new SurvivalNavigation(() => {});
+    const sites = () => visited.push('sites');
+    const regions = () => visited.push('regions');
+    const challenges = () => visited.push('challenges');
+
+    navigation.visit(sites);
+    expect(navigation.canGoBack()).toBe(false);
+    navigation.visit(regions);
+    expect(navigation.canGoBack()).toBe(true);
+    navigation.visit(challenges);
+    expect(navigation.back()).toBe(true);
+    expect(visited[visited.length - 1]).toBe('regions');
+    expect(navigation.back()).toBe(true);
+    expect(visited[visited.length - 1]).toBe('sites');
+    expect(navigation.back()).toBe(false);
+
+    navigation = new SurvivalNavigation(() => {});
+    const firstChallenge = () => visited.push('first');
+    const nextChallenge = () => visited.push('next');
+    navigation.visit(sites);
+    navigation.visit(challenges);
+    navigation.visit(firstChallenge);
+    navigation.replace(nextChallenge);
+    expect(navigation.back()).toBe(true);
+    expect(visited[visited.length - 1]).toBe('challenges');
   });
 });
 

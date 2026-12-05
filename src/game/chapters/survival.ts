@@ -34,6 +34,7 @@ import type { ResourceId } from '../../data/chapter5/gauges';
 import './survival/site.css';
 import equatorImageUrl from '../../../assets/images/apollo11-moonwalker.jpg?url';
 import { regionImages } from './survival/regionImages';
+import { SurvivalNavigation } from './survival/navigation';
 
 export class SurvivalScene extends ChapterScene {
   private state: Chapter5State = initialChapter5State();
@@ -50,6 +51,19 @@ export class SurvivalScene extends ChapterScene {
     panel.setAttribute('aria-labelledby', 'survival-heading');
     host.append(panel);
     this.events.once('shutdown', () => panel.remove());
+    const toolbar = host.querySelector<HTMLElement>('.chapter-toolbar');
+    const allMissions = toolbar?.querySelector<HTMLButtonElement>('#back-button');
+    const backButton = document.createElement('button');
+    backButton.id = 'survival-back-button';
+    backButton.type = 'button';
+    backButton.textContent = '← Back';
+    backButton.hidden = true;
+    if (toolbar && allMissions) toolbar.insertBefore(backButton, allMissions);
+    const navigation = new SurvivalNavigation(() => {
+      backButton.hidden = !navigation.canGoBack();
+    });
+    backButton.addEventListener('click', () => navigation.back());
+    this.events.once('shutdown', () => backButton.remove());
 
     const heading = (title: string) => {
       panel.replaceChildren();
@@ -221,7 +235,6 @@ export class SurvivalScene extends ChapterScene {
         item.textContent = `${setting.name}: ${JSON.stringify(setting.value)} - ${setting.derived ? 'calculated from a sourced fact' : 'made up to make it playable'}`;
         panel.append(item);
       }
-      button('Back to training debrief', showFinalDebrief);
     };
     const showFinalDebrief = () => {
       heading('Training debrief');
@@ -263,9 +276,9 @@ export class SurvivalScene extends ChapterScene {
         panel.append(comparisons);
       }
       for (const text of older ? connections : connections.slice(0, 1)) paragraph(text);
-      button('Where our data comes from', showDataScreen);
-      button('Choose a challenge to replay', showChallenges);
-      button('Choose another region', showRegions);
+      button('Where our data comes from', () => navigation.visit(showDataScreen));
+      button('Choose a challenge to replay', () => navigation.visit(showChallenges));
+      button('Choose another region', () => navigation.visit(showRegions));
     };
     const finishCurrent = () => {
       if (!currentAttempt) return;
@@ -275,8 +288,8 @@ export class SurvivalScene extends ChapterScene {
       try { localStorage.setItem(trainingStorageKey, JSON.stringify({ completed: progress.completed })); } catch { /* The current session still works. */ }
       if (progress.finished) {
         replayMode = true;
-        showFinalDebrief();
-      } else launch(nextChallenge(progress)!);
+        navigation.replace(showFinalDebrief);
+      } else launch(nextChallenge(progress)!, true);
     };
     const showWhatIf = (host: HTMLElement, attempt: TrainingAttempt, day: number, recommended?: TrainingChoice) => {
       const region = document.createElement('section'); region.setAttribute('aria-label', `What if day ${day}`);
@@ -479,11 +492,11 @@ export class SurvivalScene extends ChapterScene {
               onward.addEventListener('click', finishCurrent);
               content.append(onward);
             } else {
-              const back = document.createElement('button');
-              back.type = 'button';
-              back.textContent = replayMode ? 'Back to challenges' : 'Next challenge';
-              back.addEventListener('click', replayMode ? showChallenges : finishCurrent);
-              content.append(back);
+              const onward = document.createElement('button');
+              onward.type = 'button';
+              onward.textContent = replayMode ? 'Finish replay' : 'Next challenge';
+              onward.addEventListener('click', replayMode ? () => navigation.replace(showChallenges) : finishCurrent);
+              content.append(onward);
             }
           } else {
             const next = document.createElement('button');
@@ -599,7 +612,6 @@ export class SurvivalScene extends ChapterScene {
               paragraph(`Debrief: planned cosmic dose ${estimate.cosmic} mSv; simulated dose ${state.totalDose} mSv because daily cosmic rays and estimated storm doses accumulated.${state.unknownDose ? ' Some event doses were unknown, so the total is incomplete.' : ''}`);
               if (state.safetyPraise) paragraph('With the information you had, keeping the crew safe was a smart choice. It cost one day of science.');
               appendCommonDebrief();
-              button('Back to challenges', showChallenges);
               return;
             }
             const day = state.base.day;
@@ -642,7 +654,6 @@ export class SurvivalScene extends ChapterScene {
           renderDay();
         });
         if (pendingBranch) { start.click(); return; }
-        button('Back to challenges', showChallenges);
       };
       renderPlanning();
     };
@@ -683,7 +694,6 @@ export class SurvivalScene extends ChapterScene {
           paragraph(`Data sent to Earth: ${state.sent}. ${state.sent === 0 ? 'Your science stayed on the Moon.' : state.sent >= settings.scienceGoal ? 'Science goal reached!' : 'Some science did not reach Earth.'}`);
           if (state.unknownDose) paragraph('Some particle-event doses were unknown, so the dose total is incomplete.');
           appendCommonDebrief();
-          button('Back to challenges', showChallenges);
           return;
         }
         const inView = contactDays(region).includes(state.day);
@@ -735,7 +745,6 @@ export class SurvivalScene extends ChapterScene {
           paragraph(`Debrief: the plants grew ${Number((state.freshGrown * 1000).toFixed(1))} g, while the crew used ${state.crewAte} kg of packed food, because the small plant box produces only a little food for the energy it uses.`);
           if (getPlayerProfile().ageRange === '10-12') panel.append(factElement('food.cropAreaFullDiet'));
           appendCommonDebrief();
-          button('Back to challenges', showChallenges);
           return;
         }
         paragraph(`Day ${state.day} of ${freshFood.lengthDays}. Cargo was expected on day ${settings.foodExpectedDeliveryDay} and will be one day late.`);
@@ -784,7 +793,6 @@ export class SurvivalScene extends ChapterScene {
             : state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
           if (state.unknownDose) paragraph('Some event doses were unknown, so the dose total is incomplete.');
           appendCommonDebrief();
-          button('Back to challenges', showChallenges);
           return;
         }
         paragraph(`Day ${state.day} of ${iceToAir.lengthDays}. Ice: ${state.ice} kg.`);
@@ -812,12 +820,12 @@ export class SurvivalScene extends ChapterScene {
       };
       render();
     };
-    const launch = (name: TrainingChallenge) => {
-      if (name === 'Into the dark') showIntoTheDark();
-      else if (name === 'Storm alert') showStormPlanning();
-      else if (name === 'Can you hear us?') showContact();
-      else if (name === 'Fresh food') showFreshFood();
-      else showIceToAir();
+    const launch = (name: TrainingChallenge, replace = false) => {
+      if (name === 'Into the dark') navigation.visit(showIntoTheDark, replace);
+      else if (name === 'Storm alert') navigation.visit(showStormPlanning, replace);
+      else if (name === 'Can you hear us?') navigation.visit(showContact, replace);
+      else if (name === 'Fresh food') navigation.visit(showFreshFood, replace);
+      else navigation.visit(showIceToAir, replace);
     };
     const showChallenges = () => {
       heading('Choose a training challenge');
@@ -829,7 +837,7 @@ export class SurvivalScene extends ChapterScene {
         if (replayMode || name === next) button(`Begin ${name}`, () => launch(name));
         else paragraph(`${name} Â· ${progress.completed.includes(name) ? 'Complete' : 'Coming next'}`);
       }
-      button('Back to regions', showRegions);
+
     };
     const showRegions = () => {
       heading('Choose a south pole region');
@@ -878,7 +886,7 @@ export class SurvivalScene extends ChapterScene {
         select.setAttribute('aria-pressed', String(this.state.chosenRegion === region.id));
         select.addEventListener('click', () => {
           this.state = chooseRegion(this.state, region.id);
-          showChallenges();
+          navigation.visit(showChallenges);
         });
         card.append(effectsTitle, effect, assumption, select);
         cards.append(card);
@@ -888,7 +896,6 @@ export class SurvivalScene extends ChapterScene {
       lightNote.className = 'survival-light-note';
       lightNote.textContent = 'Every region uses the same light pattern in this training. NASA has not published sunlight or dark-spell numbers for each region.';
       panel.append(lightNote);
-      button('Back to site choice', () => showSites(true));
     };
     const showEquator = () => {
       heading('Why look beyond the equator?');
@@ -916,19 +923,19 @@ export class SurvivalScene extends ChapterScene {
       }
       panel.append(facts);
       paragraph("NASA is looking at the south pole instead. Let's go there!");
-      button('Back to site choice', () => showSites(true));
     };
     const showSites = (highlightSouthPole = false) => {
       heading('Where will you train?');
       paragraph('Choose a place to explore for your Moon base.');
-      button('Near the equator', showEquator);
-      const south = button('Near the south pole', showRegions);
+      button('Near the equator', () => navigation.visit(showEquator, false, () => showSites(true)));
+      const south = button('Near the south pole', () => navigation.visit(showRegions));
       if (highlightSouthPole) {
         south.dataset.recommended = 'true';
         paragraph('Try the south pole next.');
         south.focus();
       }
     };
-    showSites();
+    navigation.reset();
+    navigation.visit(showSites);
   }
 }

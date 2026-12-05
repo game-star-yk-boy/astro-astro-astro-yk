@@ -101,6 +101,31 @@ test('source catalog resolves a source displayed in the equator briefing', async
   await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'menu');
 });
 
+test('standardized Survival Back follows one previous screen at a time', async ({ page }) => {
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await expect(page.locator('#survival-back-button')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Near the equator', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Why look beyond the equator?' })).toBeVisible();
+  await expect(page.locator('#survival-back-button')).toBeVisible();
+  const back = await page.locator('#survival-back-button').boundingBox();
+  const allMissions = await page.locator('#back-button').boundingBox();
+  expect(back).not.toBeNull();
+  expect(allMissions).not.toBeNull();
+  expect(allMissions!.x).toBeGreaterThanOrEqual(back!.x + back!.width);
+  await page.locator('#survival-back-button').click();
+  await expect(page.getByRole('heading', { name: 'Where will you train?' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Near the south pole', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose Haworth', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a training challenge' })).toBeVisible();
+  await page.locator('#survival-back-button').click();
+  await expect(page.getByRole('heading', { name: 'Choose a south pole region' })).toBeVisible();
+  await page.locator('#survival-back-button').click();
+  await expect(page.getByRole('heading', { name: 'Where will you train?' })).toBeVisible();
+});
+
 for (const age of ['7-9', '10-12'] as const) {
   test(`Storm Alert keeps its sourced facts visible during play for age ${age}`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));
@@ -161,7 +186,7 @@ for (const age of ['7-9', '10-12'] as const) {
     await audit();
     await page.getByRole('button', { name: 'Near the equator' }).click();
     await audit();
-    await page.getByRole('button', { name: 'Back to site choice' }).click();
+    await page.locator('#survival-back-button').click();
     await page.getByRole('button', { name: 'Near the south pole' }).click();
     await audit();
     await page.getByRole('button', { name: 'Choose Haworth' }).click();
@@ -258,7 +283,7 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(page.locator('[data-fact-id="moonPlaces.malpertCliff"]')).toHaveCount(1);
     await expect(page.locator('[data-setting="baseUsePerDay"]')).toContainText('made up to make it playable');
     await expect(page.getByText(/Archived, not live:/)).toContainText('2024-05');
-    await page.getByRole('button', { name: 'Back to training debrief' }).click();
+    await page.locator('#survival-back-button').click();
     await expect(page.getByText('Science used energy.')).toBeVisible();
     if (age === '10-12') await expect(page.getByText('Energy makes oxygen.')).toBeVisible();
     await page.getByRole('button', { name: /Into the Dark: What if/ }).click();
@@ -311,7 +336,7 @@ test('Ice to air digs and splits oxygen through a six-day challenge', async ({ p
     await page.getByRole('button', { name: new RegExp(`^${action}`) }).click();
   }
   await expect(page.getByText('Challenge complete!')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to challenges' }).click();
+  await page.locator('#survival-back-button').click();
 });
 
 test('Fresh food compares the plant harvest with the crew food use', async ({ page }) => {
@@ -332,7 +357,7 @@ test('Fresh food compares the plant harvest with the crew food use', async ({ pa
   await expect(page.getByText('Challenge complete!')).toBeVisible();
   await expect(page.getByText(/plants grew 93.6 g/)).toBeVisible();
   await expect(page.locator('[data-fact-id="food.cropAreaFullDiet"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to challenges' }).click();
+  await page.locator('#survival-back-button').click();
 });
 
 test('Can you hear us sends science on a contact day', async ({ page }) => {
@@ -352,7 +377,7 @@ test('Can you hear us sends science on a contact day', async ({ page }) => {
   await page.getByRole('button', { name: /Send data/ }).click();
   await expect(page.getByText(/Data sent to Earth: 5/)).toBeVisible();
   await expect(page.getByText(/Science goal reached/)).toBeVisible();
-  await page.getByRole('button', { name: 'Back to challenges' }).click();
+  await page.locator('#survival-back-button').click();
 });
 
 test('shows Mission Failed but keeps the debrief when no science reaches Earth', async ({ page }) => {
@@ -373,7 +398,7 @@ test('shows Mission Failed but keeps the debrief when no science reaches Earth',
   await expect(failed).toBeVisible();
   await expect(failed).toHaveCSS('color', 'rgb(255, 135, 145)');
   await expect(page.getByText(/Data sent to Earth: 0/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Back to challenges' })).toBeVisible();
+  await expect(page.locator('#survival-back-button')).toBeVisible();
 });
 
 test('Storm alert applies the unshielded full hit and keeps dose after the storm day', async ({ page }) => {
@@ -442,7 +467,7 @@ test('Storm alert applies the unshielded full hit and keeps dose after the storm
     await expect(page.getByText('Challenge complete!')).toBeVisible();
     await expect(page.getByText(/Debrief: planned cosmic dose/)).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Back to challenges' }).click();
+  await page.locator('#survival-back-button').click();
 });
 
 test('Storm Alert shelter halves the recorded hit and keeps the cumulative dose', async ({ page }) => {
@@ -471,7 +496,7 @@ test('Storm Alert shelter halves the recorded hit and keeps the cumulative dose'
   }
   expect(stormHit).toBe(true);
   await expect(page.getByText('Challenge complete!')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to challenges' }).click();
+  await page.locator('#survival-back-button').click();
 });
 
 test('P8 archived storm rules load in the game without changing Survival navigation', async ({ page }) => {
@@ -594,7 +619,7 @@ for (const age of ['7-9', '10-12'] as const) {
       await expect(page.getByRole('heading', { name: 'What could I try?' })).toBeVisible();
     } else await expect(cards).toHaveCount(0);
     await expect(page.getByText('Science reached: 5 of 5 points.')).toBeVisible();
-    await page.getByRole('button', { name: 'Back to challenges' }).click();
+    await page.locator('#survival-back-button').click();
     await expect(page.getByRole('heading', { name: 'Choose a training challenge' })).toBeVisible();
     await page.getByRole('button', { name: 'All missions' }).click();
     await expect(page.locator('#survival-site')).toHaveCount(0);
@@ -679,8 +704,9 @@ for (const age of ['7-9', '10-12'] as const) {
     }
     await expect(page.getByText("NASA is looking at the south pole instead. Let's go there!", { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Choose a south pole region' })).toHaveCount(0);
-    await expect(page.locator('#survival-site button')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Back to site choice' }).click();
+    await expect(page.locator('#survival-site button')).toHaveCount(0);
+    await expect(page.locator('#survival-back-button')).toBeVisible();
+    await page.locator('#survival-back-button').click();
     const south = page.getByRole('button', { name: 'Near the south pole', exact: true });
     await expect(south).toHaveAttribute('data-recommended', 'true');
     await expect(south).toBeFocused();
@@ -729,7 +755,7 @@ for (const age of ['7-9', '10-12'] as const) {
       await expect(page.getByRole('heading', { name: 'Choose a training challenge' })).toBeVisible();
       await expect(page.getByText(`Chosen region: ${region.name}`, { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Begin Into the dark' })).toBeVisible();
-      await page.getByRole('button', { name: 'Back to regions' }).click();
+      await page.locator('#survival-back-button').click();
       await expect(card.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
     }
     await page.getByRole('button', { name: 'All missions' }).click();
