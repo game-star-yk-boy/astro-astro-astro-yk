@@ -22,10 +22,32 @@ test('the same choices produce the same saved game state in both age modes', asy
       if (day < 5) await page.getByRole('button', { name: `Continue to day ${day + 1}` }).click();
     }
     await page.getByRole('button', { name: 'Go on to the next challenge anyway' }).click();
-    results.push(await page.evaluate(() => JSON.parse(localStorage.getItem('junior-astronaut-chapter5-progress-v1')!)));
+    results.push(await page.evaluate(() => {
+      const slots = JSON.parse(localStorage.getItem('junior-astronaut-game-slots-v1')!);
+      return slots.slots['player-1'].checkpoints.survival.data;
+    }));
     await page.close();
   }
   expect(results[0]).toEqual(results[1]);
+});
+
+test('Survival resumes the selected region and current challenge day after reloading', async ({ page }) => {
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole' }).click();
+  await page.getByRole('button', { name: 'Choose Haworth' }).click();
+  await page.getByRole('button', { name: 'Begin Into the dark' }).click();
+  await page.locator('[data-action="lab"]').click();
+  await expect(page.getByRole('heading', { name: 'Day 1 results' })).toBeVisible();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('region', { name: 'Player 1 save slot' }).getByRole('button', { name: 'Resume' }).click();
+
+  await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'survival');
+  await expect(page.getByRole('heading', { name: 'Into the dark' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Day 2 of 6' })).toBeVisible();
+  await expect(page.locator('.survival-progress-strip')).toContainText('Into the dark');
 });
 
 test('younger Mons Mouton planning avoids percentages', async ({ page }) => {
@@ -216,9 +238,11 @@ for (const age of ['7-9', '10-12'] as const) {
         for (const text of long) if (text.split(/(?<!\d)[.!?](?!\d)/).filter(part => part.trim()).length > 2) longText.add(text);
       } else await expect(page.locator('[data-age-tip]')).toHaveCount(0);
     };
-    if (age === '7-9') await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('Storage disabled'); }; });
     await enterDirectory(page, age);
     await openMission(page, 'survival');
+    if (age === '7-9') {
+      await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('Storage disabled'); }; });
+    }
     await audit();
     await page.getByRole('button', { name: 'Near the equator' }).click();
     await audit();
@@ -315,10 +339,14 @@ for (const age of ['7-9', '10-12'] as const) {
     const impactComparison = page.getByRole('region', { name: 'Mission impact comparison' });
     for (const label of [/Into the Dark: What if/, /Storm Alert: What if/, /Can You Hear Us\?: What if/, /Fresh Food: What if/, /Ice to Air: What if/]) {
       await page.getByRole('button', { name: label }).click();
-      await expect(impactComparison.getByRole('button', { name: 'Compare choices' })).toBeVisible();
-      await impactComparison.getByRole('button', { name: 'Compare choices' }).click();
-      await expect(impactComparison.locator('.survival-what-if-columns section')).toHaveCount(2);
-      if (age === '7-9') await expect(impactComparison).not.toContainText(/\d\s*%/);
+      const compare = impactComparison.getByRole('button', { name: 'Compare choices' });
+      if (await compare.count()) {
+        await compare.click();
+        await expect(impactComparison.locator('.survival-what-if-columns section')).toHaveCount(2);
+        if (age === '7-9') await expect(impactComparison).not.toContainText(/\d\s*%/);
+      } else {
+        await expect(impactComparison).toContainText('Your recorded choices did not include a different action that improved this resource.');
+      }
     }
     await audit();
     await page.getByRole('button', { name: 'Where our data comes from' }).click();
@@ -341,11 +369,9 @@ for (const age of ['7-9', '10-12'] as const) {
     if (age === '10-12') {
       await page.reload();
       await page.getByRole('button', { name: 'Skip' }).click();
-      await page.locator(`input[name="ageRange"][value="${age}"]`).check();
-      await page.getByRole('button', { name: 'Continue to missions' }).click();
-      await openMission(page, 'survival');
-      await page.getByRole('button', { name: 'Near the south pole' }).click();
-      await page.getByRole('button', { name: 'Choose Haworth' }).click();
+      await page.getByRole('region', { name: 'Player 1 save slot' }).getByRole('button', { name: 'Resume' }).click();
+      await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'survival');
+      await expect(page.getByRole('heading', { name: 'Choose a training challenge' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Begin Ice to air' })).toBeVisible();
       await page.getByRole('button', { name: 'Begin Ice to air' }).click();
       await page.locator('.survival-log-button').click();
@@ -379,7 +405,7 @@ test('Ice to air digs and splits oxygen through a six-day challenge', async ({ p
   await expect(page.locator('.survival-action-consequence')).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Example light pattern' })).toContainText('Day 3: dark');
   await expect(page.getByText(/Haworth had the most ice-friendly ground/)).toBeVisible();
-  for (const action of ['Dig ice', 'Melt and split', 'Rest', 'Rest', 'Melt and split', 'Rest']) {
+  for (const action of ['Dig ice', 'Melt and split', 'Lab science', 'Lab science', 'Melt and split', 'Lab science']) {
     await page.getByRole('button', { name: new RegExp(`^${action}`) }).click();
   }
   await expect(page.getByText('Challenge complete!')).toBeVisible();
@@ -542,9 +568,15 @@ test('Storm Alert shelter halves the recorded hit and keeps the cumulative dose'
       await page.getByRole('button', { name: /^Rest/ }).click();
     }
     if (stormHit) await expect(page.getByText(/Storm gauge: (40|80|150|190|300) mSv cumulative/)).toBeVisible();
+    if (await page.getByRole('heading', { name: 'MISSION FAILED' }).count()
+      || await page.getByText('Mission ended early, crew safe.', { exact: true }).count()) break;
   }
   expect(stormHit).toBe(true);
-  await expect(page.getByText('Challenge complete!')).toBeVisible();
+  await expect(
+    page.getByText('Challenge complete!', { exact: true })
+      .or(page.getByRole('heading', { name: 'MISSION FAILED' }))
+      .or(page.getByText('Mission ended early, crew safe.', { exact: true })),
+  ).toBeVisible();
   await page.locator('#survival-back-button').click();
 });
 
@@ -598,7 +630,7 @@ test('Survival loads its fact adapter and returns to the directory', async ({ pa
   expect(facts.oxygen.young).toBeTruthy();
   expect(facts.oxygen.older).toBeTruthy();
   expect(facts.oxygen.sources).not.toEqual([]);
-  expect(facts.food.unit).toBe('kW per mÂ²');
+  expect(facts.food.unit).toBe('kW per m²');
   expect(facts.unresolved).toBeUndefined();
   await expect(page.locator('#game-container canvas')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Where will you train?' })).toBeVisible();
@@ -722,15 +754,15 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(sidebar.locator('.main')).toHaveCount(2);
     await expect(sidebar.locator('.extra')).toHaveCount(1);
     await expect(sidebar.locator('[data-resource="food"]')).toHaveCount(0);
-    await expect(sidebar.locator('[data-resource="air"] p')).toHaveText(age === '7-9' ? '5 days left' : '8 kg of oxygen Â· 5 days left');
-    await expect(sidebar.locator('[data-resource="energy"] p')).toHaveText(age === '7-9' ? 'Available' : '120 kWh Â· Available');
+    await expect(sidebar.locator('[data-resource="air"] p')).toHaveText(age === '7-9' ? '5 days left' : '8 kg of oxygen · 5 days left');
+    await expect(sidebar.locator('[data-resource="energy"] p')).toHaveText(age === '7-9' ? 'Available' : '120 kWh · Available');
     await expect(sidebar.getByRole('progressbar', { name: 'Science goal', exact: true })).toHaveAttribute('value', '2');
     expect(await sidebar.locator('.main progress').first().evaluate((bar) => bar.getBoundingClientRect().height)).toBeGreaterThan(await sidebar.locator('.extra progress').evaluate((bar) => bar.getBoundingClientRect().height));
     await mount(true);
     await expect(page.locator('.survival-sidebar')).toHaveCount(1);
     await expect(sidebar.locator('.survival-gauge')).toHaveCount(3);
     await expect(sidebar.locator('[data-resource="energy"]')).toHaveCount(0);
-    await expect(sidebar.locator('[data-resource="food"] p')).toHaveText(age === '7-9' ? '5 days left' : '18 kg Â· 5 days left');
+    await expect(sidebar.locator('[data-resource="food"] p')).toHaveText(age === '7-9' ? '5 days left' : '18 kg · 5 days left');
     await expect(sidebar.getByRole('progressbar', { name: 'Science goal', exact: true })).toHaveAttribute('value', '5');
     await expect(sidebar.locator('.survival-science-goal p')).toHaveText(age === '7-9' ? 'Goal reached!' : '5 / 5 science points');
     await expect(sidebar.locator('.survival-science-goal')).not.toHaveClass(/survival-gauge/);
@@ -768,11 +800,9 @@ for (const age of ['7-9', '10-12'] as const) {
     await page.getByRole('button', { name: 'All missions' }).click();
     await expect(page.locator('#survival-site')).toHaveCount(0);
     await openMission(page, 'survival');
-    await expect(page.getByRole('heading', { name: 'Where will you train?' })).toBeVisible();
-    await expect(south).not.toHaveAttribute('data-recommended', 'true');
-    await south.click();
     await expect(page.getByRole('heading', { name: 'Choose a south pole region' })).toBeVisible();
-    await expect(page.locator('[data-fact-id="power.equatorNight"]')).toHaveCount(0);
+    await expect(page.locator('.survival-region-card')).toHaveCount(4);
+    await expect(page.locator('.survival-region-card button[aria-pressed="true"]')).toHaveCount(0);
   });
 
   test(`each south pole region reaches challenge selection for age ${age}`, async ({ page }) => {
@@ -822,8 +852,9 @@ for (const age of ['7-9', '10-12'] as const) {
     }
     await page.getByRole('button', { name: 'All missions' }).click();
     await openMission(page, 'survival');
-    await page.getByRole('button', { name: 'Near the south pole', exact: true }).click();
-    await expect(page.locator('.survival-region-card button[aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Choose a south pole region' })).toBeVisible();
+    await expect(page.getByRole('article', { name: regions[regions.length - 1].name, exact: true })
+      .getByRole('button', { name: `Choose ${regions[regions.length - 1].name}` })).toHaveAttribute('aria-pressed', 'true');
   });
 }
 

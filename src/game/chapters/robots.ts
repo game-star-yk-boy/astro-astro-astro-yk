@@ -1,5 +1,6 @@
 import { ChapterScene } from './ChapterScene';
 import { chapters } from './catalog';
+import { checkpointActiveMission, loadActiveMissionCheckpoint, reportGameSaveError } from '../../gameSave';
 import {
   CARGO_ASTEROIDS,
   CARGO_WORLD,
@@ -12,6 +13,7 @@ import {
   chooseRoverSite,
   deployRover,
   initialRobotsState,
+  isRobotsState,
   landCargoRocket,
   launchRoverMission,
   restartRoverMission,
@@ -139,6 +141,7 @@ export class RobotsScene extends ChapterScene {
   private readonly roverControls: RoverControls = { ...roverControlsTemplate };
   private renderMission: (() => void) | undefined;
   private lastMissionRender = 0;
+  private lastCheckpointTime = 0;
 
   constructor() { super(chapters[1]); }
 
@@ -150,10 +153,17 @@ export class RobotsScene extends ChapterScene {
     // placeholder frame that would otherwise show through behind it.
     this.children.removeAll(true);
 
-    this.roverState = restartRoverMission();
+    const savedRover = loadActiveMissionCheckpoint('robots');
+    if (savedRover !== undefined && !isRobotsState(savedRover)) {
+      reportGameSaveError('The saved rover checkpoint is invalid. Start a new game in this player slot to reset it.');
+    }
+    this.roverState = savedRover !== undefined && isRobotsState(savedRover)
+      ? { ...savedRover, mappedTiles: [...savedRover.mappedTiles], photos: [...savedRover.photos], path: savedRover.path.map((point) => ({ ...point })) }
+      : restartRoverMission();
     Object.assign(this.cargoControls, cargoControlsTemplate);
     Object.assign(this.roverControls, roverControlsTemplate);
     this.lastMissionRender = 0;
+    this.lastCheckpointTime = 0;
     const label = document.getElementById('chapter-label');
     if (label) label.textContent = 'MISSION 02 / Robots go first';
 
@@ -513,6 +523,7 @@ export class RobotsScene extends ChapterScene {
         button.addEventListener('click', () => {
           const quick = { ...template, [control]: true } as T;
           pulse(quick);
+          checkpointActiveMission('robots', this.roverState);
           updateDisplay();
         });
       });
@@ -534,6 +545,7 @@ export class RobotsScene extends ChapterScene {
       else if (button.dataset.action === 'land') this.roverState = landCargoRocket(this.roverState);
       else if (button.dataset.action === 'deploy' && !this.deployingRover && this.roverState.phase === 'landing') {
         this.deployingRover = true;
+        checkpointActiveMission('robots', this.roverState);
         button.disabled = true;
         updateDisplay();
         const deployment = content.querySelector<SVGGElement>('#rover-deployment-cinematic')!.animate([
@@ -545,6 +557,7 @@ export class RobotsScene extends ChapterScene {
           if (!this.sys.isActive()) return;
           this.roverState = deployRover(this.roverState);
           this.deployingRover = false;
+          checkpointActiveMission('robots', this.roverState);
           updateDisplay();
         }).catch(() => {});
         return;
@@ -552,6 +565,7 @@ export class RobotsScene extends ChapterScene {
       else if (button.dataset.action === 'photo') this.roverState = takeRoverPhoto(this.roverState);
       else if (button.dataset.action === 'water') this.roverState = sampleRoverWater(this.roverState);
       else if (button.dataset.action === 'replay') this.roverState = restartRoverMission();
+      checkpointActiveMission('robots', this.roverState);
       updateDisplay();
     });
 
@@ -586,6 +600,7 @@ export class RobotsScene extends ChapterScene {
       if (roverControl) this.roverControls[roverControl] = false;
       if (key === 'p' && this.roverState.phase === 'driving') {
         this.roverState = takeRoverPhoto(this.roverState);
+        checkpointActiveMission('robots', this.roverState);
         updateDisplay();
       }
     };
@@ -608,6 +623,7 @@ export class RobotsScene extends ChapterScene {
       window.removeEventListener('blur', releaseControls);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       releaseControls();
+      checkpointActiveMission('robots', this.roverState);
       this.renderMission = undefined;
       panel.remove();
     };
@@ -627,6 +643,10 @@ export class RobotsScene extends ChapterScene {
       const forward = this.roverControls.forward || (!this.roverControls.reverse && Math.cos(this.roverState.heading) * this.roverState.vx + Math.sin(this.roverState.heading) * this.roverState.vy >= 0);
       this.wheelRotationDegrees += (forward ? 1 : -1) * traveled / 4.5 * 360 / (2 * Math.PI);
     } else return;
+    if (time - this.lastCheckpointTime >= 1000 || this.roverState.phase === 'complete' || this.roverState.phase === 'crashed') {
+      this.lastCheckpointTime = time;
+      checkpointActiveMission('robots', this.roverState);
+    }
     if (time - this.lastMissionRender >= 33) {
       this.lastMissionRender = time;
       this.renderMission?.();

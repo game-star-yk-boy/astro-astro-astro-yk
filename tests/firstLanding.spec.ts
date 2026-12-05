@@ -1,16 +1,9 @@
-import { openMission as openChapterMission } from './helpers/onboarding';
+import { enterDirectory, openMission as openChapterMission } from './helpers/onboarding';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-
-async function enterFirstLandingDirectory(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.locator('input[name="ageRange"][value="7-9"]').check();
-  await page.getByRole('button', { name: 'Continue to missions' }).click();
-}
 
 test('First landing controls the descent, starts an astronaut EVA, and allows a return to the directory', async ({ page }) => {
   test.setTimeout(90_000);
-  await enterFirstLandingDirectory(page);
+  await enterDirectory(page, '7-9');
   await openChapterMission(page, 'firstLanding');
   await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'firstLanding');
   await expect(page.locator('#chapter-view')).toBeVisible();
@@ -83,14 +76,13 @@ test('First landing controls the descent, starts an astronaut EVA, and allows a 
   await expect(canvas).not.toHaveAttribute('data-first-landing-phase', /.+/);
 });
 
-test('First landing resets its mission state after leaving and reopening', async ({ page }) => {
-  await enterFirstLandingDirectory(page);
+test('First landing restores its checkpoint after leaving and reopening', async ({ page }) => {
+  await enterDirectory(page, '7-9');
   const canvas = page.locator('#game-container canvas');
   const openMission = async () => {
     await openChapterMission(page, 'firstLanding');
     await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'firstLanding');
     await expect(page.locator('#chapter-label')).toContainText('First landing');
-    await expect(canvas).toHaveAttribute('data-first-landing-phase', 'intro');
   };
   const leaveMission = async () => {
     await page.getByRole('button', { name: 'All missions' }).click();
@@ -99,9 +91,31 @@ test('First landing resets its mission state after leaving and reopening', async
 
   await openMission();
   await page.keyboard.press('Enter');
+  await expect(canvas).toHaveAttribute('data-first-landing-phase', 'descent');
   await leaveMission();
 
   await openMission();
-  await expect(canvas).toHaveAttribute('data-first-landing-phase', 'intro');
+  await expect(canvas).toHaveAttribute('data-first-landing-phase', 'descent');
   await leaveMission();
+});
+
+test('First landing resumes its saved checkpoint after a page reload', async ({ page }) => {
+  await enterDirectory(page, '7-9');
+  await openChapterMission(page, 'firstLanding');
+  const canvas = page.locator('#game-container canvas');
+  await page.keyboard.press('Enter');
+  await expect(canvas).toHaveAttribute('data-first-landing-phase', 'descent');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(1400);
+  const savedX = Number(await canvas.getAttribute('data-first-landing-x'));
+  await page.keyboard.up('ArrowRight');
+  expect(savedX).toBeGreaterThan(600);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('region', { name: 'Player 1 save slot' }).getByRole('button', { name: 'Resume' }).click();
+
+  await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'firstLanding');
+  await expect(canvas).toHaveAttribute('data-first-landing-phase', 'descent');
+  await expect.poll(async () => Number(await canvas.getAttribute('data-first-landing-x'))).toBeGreaterThan(600);
 });

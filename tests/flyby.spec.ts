@@ -221,6 +221,28 @@ test('a full Moon circuit and return to Earth shows the completion screen', asyn
   await expect(page.locator('#home')).toBeVisible();
 });
 
+test('Flyby resumes the saved flight after reloading', async ({ page }) => {
+  await enterDirectory(page);
+  await openMission(page, 'flyby');
+  const initialPosition = await page.locator('#flyby-position').textContent();
+  await page.getByRole('button', { name: /launch the survey rocket/i }).click();
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(1400);
+  await page.keyboard.up('ArrowUp');
+  await expect(page.locator('#flyby-position')).not.toHaveText(initialPosition ?? '');
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('region', { name: 'Player 1 save slot' }).getByRole('button', { name: 'Resume' }).click();
+
+  await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'flyby');
+  await expect(page.locator('[data-mission-panel="flyby"]')).toBeVisible();
+  await expect(page.locator('#flyby-position')).not.toHaveText(initialPosition ?? '');
+  await expect(page.getByRole('button', { name: 'All missions' })).toBeVisible();
+  await page.getByRole('button', { name: 'All missions' }).click();
+  await expect(page.locator('#home')).toBeVisible();
+});
+
 
 test('touching the visible edge of the Moon causes a crash', async ({ page }) => {
   test.setTimeout(40_000);

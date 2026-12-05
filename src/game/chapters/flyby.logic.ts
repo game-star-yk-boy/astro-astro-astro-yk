@@ -39,6 +39,27 @@ export type FlybyState = {
   crashCause: 'asteroid' | 'moon' | null;
 };
 
+export function isFlybyState(value: unknown): value is FlybyState {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const state = value as Record<string, unknown>;
+  const phases: FlybyPhase[] = ['briefing', 'launching', 'cruise', 'returning', 'complete', 'crashed'];
+  const sciences = Object.values(FLYBY_SCIENCE);
+  return phases.includes(state.phase as FlybyPhase)
+    && ['x', 'y', 'vx', 'vy', 'heading', 'fuel', 'battery', 'doseMsv', 'orbitProgress', 'orbitDirection']
+      .every((key) => typeof state[key] === 'number' && Number.isFinite(state[key]))
+    && (state.orbitAngle === null || (typeof state.orbitAngle === 'number' && Number.isFinite(state.orbitAngle)))
+    && Array.isArray(state.science)
+    && state.science.every((item) => sciences.includes(item as FlybyScience))
+    && Array.isArray(state.path)
+    && state.path.every((point) => typeof point === 'object' && point !== null
+      && typeof (point as Record<string, unknown>).x === 'number'
+      && Number.isFinite((point as Record<string, number>).x)
+      && typeof (point as Record<string, unknown>).y === 'number'
+      && Number.isFinite((point as Record<string, number>).y))
+    && typeof state.message === 'string'
+    && (state.crashCause === null || state.crashCause === 'asteroid' || state.crashCause === 'moon');
+}
+
 export const FLIGHT_WORLD = {
   width: 1000,
   height: 600,

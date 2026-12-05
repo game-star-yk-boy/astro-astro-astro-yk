@@ -45,6 +45,20 @@ describe('Mission result', () => {
 });
 
 describe('Fair what-if replay', () => {
+  it('restores a serialized Survival checkpoint to the same current-day state', () => {
+    const attempt = {
+      challenge: 'Into the dark' as const,
+      region: 'haworth' as const,
+      choices: [{ action: 'lab', oxygen: 2 }],
+    };
+    const expected = advanceIntoTheDark(startIntoTheDark(), { action: 'lab', oxygenKg: 2 });
+    const savedAttempt = JSON.parse(JSON.stringify(attempt));
+    const restored = replayAttempt(savedAttempt);
+
+    expect(restored.state).toEqual(expected);
+    expect(restored.usedChoices).toEqual(attempt.choices);
+  });
+
   it('finds energy, radiation, and supply comparisons across Survival challenge attempts', () => {
     const energyAttempt = { challenge: 'Into the dark' as const, region: 'haworth' as const, choices: Array.from({ length: 6 }, () => ({ action: 'lab', oxygen: 0 })) };
     const suppliesAttempt = { challenge: 'Into the dark' as const, region: 'haworth' as const, choices: Array.from({ length: 6 }, () => ({ action: 'rest', oxygen: 0 })) };

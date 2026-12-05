@@ -9,6 +9,7 @@ import {
   collectFlybyScience,
   configureFlyby,
   initialFlybyState,
+  isFlybyState,
   launchFlyby,
   stepFlyby,
 } from './flyby.logic';
@@ -16,6 +17,11 @@ import {
 const idle = { left: false, right: false, up: false, down: false };
 
 describe('piloted Moon flyby mission', () => {
+  it('accepts a saved flight and rejects non-finite checkpoint values', () => {
+    expect(isFlybyState(initialFlybyState)).toBe(true);
+    expect(isFlybyState({ ...initialFlybyState, x: Number.NaN })).toBe(false);
+  });
+
   it('launches with continuous thruster control and moves the ship from the pad', () => {
     let state = launchFlyby(initialFlybyState);
     for (let frame = 0; frame < 60; frame += 1) {

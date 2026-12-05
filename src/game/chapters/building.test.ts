@@ -8,6 +8,7 @@ import {
   EXCAVATOR_HOPPER_TARGET,
   finishMachineOperation,
   getExcavatorBoomAngle,
+  isBuildingState,
   HABITAT_CRANE_TARGET,
   moveActiveMachine,
   releaseCraneLoad,
@@ -64,6 +65,11 @@ function buildInfrastructure(state: BuildingState): BuildingState {
 }
 
 describe('machine-built lunar outpost', () => {
+  it('accepts valid save state and rejects impossible machine positions', () => {
+    expect(isBuildingState(createBuildingState())).toBe(true);
+    expect(isBuildingState({ ...createBuildingState(), craneX: 120 })).toBe(false);
+  });
+
   it('articulates the excavator boom through its safe operating range', () => {
     expect(getExcavatorBoomAngle(0)).toBe(-35);
     expect(getExcavatorBoomAngle(70)).toBe(28);

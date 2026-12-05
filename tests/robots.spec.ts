@@ -70,3 +70,25 @@ test('choose a lunar site, pilot the cargo rocket with natural arrow directions,
   await expect(page.locator('#home')).toBeVisible();
   await expect(page.locator('[data-chapter="firstLanding"]')).toBeEnabled();
 });
+
+test('Robots resumes the saved cargo flight after reloading', async ({ page }) => {
+  await enterDirectory(page);
+  await openMission(page, 'robots');
+  await page.getByRole('button', { name: /select sunny ridge/i }).click();
+  await page.getByRole('button', { name: /launch the rover rocket/i }).click();
+  const initialPosition = await page.locator('#cargo-position').textContent();
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(1400);
+  await page.keyboard.up('ArrowUp');
+  await expect(page.locator('#cargo-position')).not.toHaveText(initialPosition ?? '');
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('region', { name: 'Player 1 save slot' }).getByRole('button', { name: 'Resume' }).click();
+
+  await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'robots');
+  await expect(page.locator('[data-mission-panel="robots"]')).toBeVisible();
+  await expect(page.locator('#cargo-position')).not.toHaveText(initialPosition ?? '');
+  await page.getByRole('button', { name: 'All missions' }).click();
+  await expect(page.locator('#home')).toBeVisible();
+});

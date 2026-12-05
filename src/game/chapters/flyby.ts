@@ -1,5 +1,6 @@
 ﻿import { ChapterScene } from './ChapterScene';
 import { chapters } from './catalog';
+import { checkpointActiveMission, loadActiveMissionCheckpoint, reportGameSaveError } from '../../gameSave';
 import {
   FLIGHT_ASTEROIDS,
   FLIGHT_WORLD,
@@ -14,6 +15,7 @@ import {
   collectFlybyScience,
   configureFlyby,
   initialFlybyState,
+  isFlybyState,
   launchFlyby,
   restartFlyby,
   stepFlyby,
@@ -104,6 +106,7 @@ export class FlybyScene extends ChapterScene {
   private rocketMarker: { setPosition(x: number, y: number): unknown; setVisible(visible: boolean): unknown; destroy(): void } | undefined;
   private readonly asteroidMarkers: Array<{ setPosition(x: number, y: number): unknown; destroy(): void }> = [];
   private lastFlightRender = 0;
+  private lastCheckpointTime = 0;
 
   constructor() { super(chapters[0]); }
 
@@ -115,9 +118,17 @@ export class FlybyScene extends ChapterScene {
     // title/summary placeholder so it cannot remain visible behind that panel.
     this.children.removeAll(true);
 
-    this.flightState = { ...initialFlybyState, path: [] };
+    const savedFlight = loadActiveMissionCheckpoint('flyby');
+    if (savedFlight !== undefined && !isFlybyState(savedFlight)) {
+      reportGameSaveError('The saved Flyby checkpoint is invalid. Start a new game in this player slot to reset it.');
+    }
+    this.flightState = savedFlight !== undefined && isFlybyState(savedFlight)
+      ? { ...savedFlight, science: [...savedFlight.science], path: savedFlight.path.map((point) => ({ ...point })) }
+      : { ...initialFlybyState, path: [] };
     Object.assign(this.heldControls, controlsTemplate);
     this.lastFlightRender = 0;
+    this.lastCheckpointTime = 0;
+    const saveCheckpoint = (): void => { checkpointActiveMission('flyby', this.flightState); };
 
     const panel = document.createElement('section');
     panel.className = 'flyby-panel';
@@ -341,6 +352,7 @@ export class FlybyScene extends ChapterScene {
       button.addEventListener('click', () => {
         const pulse = { ...controlsTemplate, [control]: true };
         this.flightState = stepFlyby(this.flightState, pulse, 0.12);
+        saveCheckpoint();
         updateDisplay();
       });
     });
@@ -365,6 +377,7 @@ export class FlybyScene extends ChapterScene {
         this.scene.start('robots');
         return;
       }
+      saveCheckpoint();
       updateDisplay();
     });
 
@@ -388,6 +401,7 @@ export class FlybyScene extends ChapterScene {
       if (science && ['launching', 'cruise', 'returning'].includes(this.flightState.phase)) {
         event.preventDefault();
         this.flightState = collectFlybyScience(this.flightState, science);
+        saveCheckpoint();
         updateDisplay();
         return;
       }
@@ -416,6 +430,7 @@ export class FlybyScene extends ChapterScene {
       window.removeEventListener('blur', releaseControls);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       releaseControls();
+      saveCheckpoint();
       this.renderFlight = undefined;
       this.rocketMarker?.destroy();
       this.rocketMarker = undefined;
@@ -431,6 +446,10 @@ export class FlybyScene extends ChapterScene {
   update(time: number, delta: number): void {
     if (this.flightState.phase === 'briefing' || this.flightState.phase === 'complete' || this.flightState.phase === 'crashed') return;
     this.flightState = stepFlyby(this.flightState, this.heldControls, delta / 1000);
+    if (time - this.lastCheckpointTime >= 1000 || this.flightState.phase === 'complete' || this.flightState.phase === 'crashed') {
+      this.lastCheckpointTime = time;
+      checkpointActiveMission('flyby', this.flightState);
+    }
     if (this.flightState.phase === 'complete' || this.flightState.phase === 'crashed' || time - this.lastFlightRender >= 80) {
       this.lastFlightRender = time;
       this.renderFlight?.();

@@ -106,7 +106,7 @@ test('directory cards are visible on launch and chapters receive the full viewpo
   await expect(cards).toHaveCount(6);
 });
 
-test('switching missions removes the previous chapter and starts the next one fresh', async ({ page }) => {
+test('switching missions removes the previous chapter and restores its checkpoint when reopened', async ({ page }) => {
   await enterDirectory(page);
   await openMission(page, 'flyby');
   const flyby = page.getByRole('region', { name: 'Moon flyby mission control' });
@@ -122,7 +122,8 @@ test('switching missions removes the previous chapter and starts the next one fr
   await page.getByRole('button', { name: 'All missions' }).click();
 
   await openMission(page, 'flyby');
-  await expect(flyby.getByRole('button', { name: 'Launch the survey rocket' })).toBeVisible();
+  await expect(flyby.getByRole('button', { name: 'Launch the survey rocket' })).toBeHidden();
+  await expect(flyby.getByRole('button', { name: 'Thrust forward' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Lunar rover mission control' })).toHaveCount(0);
 });
 

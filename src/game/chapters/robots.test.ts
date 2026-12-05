@@ -7,6 +7,7 @@ import {
   chooseRoverSite,
   deployRover,
   initialRobotsState,
+  isRobotsState,
   landCargoRocket,
   launchRoverMission,
   sampleRoverWater,
@@ -19,6 +20,11 @@ const idleCargo = { left: false, right: false, up: false, down: false };
 const idleRover = { left: false, right: false, forward: false, reverse: false };
 
 describe('piloted rover cargo mission', () => {
+  it('accepts a saved rover state and rejects malformed survey progress', () => {
+    expect(isRobotsState(initialRobotsState)).toBe(true);
+    expect(isRobotsState({ ...initialRobotsState, waterSampled: 'yes' })).toBe(false);
+  });
+
   it('requires a target selection, then lets the player pilot the cargo rocket from Earth', () => {
     const selected = chooseRoverSite(initialRobotsState, ROVER_SITES.sunnyRidge);
     let flight = launchRoverMission(selected);

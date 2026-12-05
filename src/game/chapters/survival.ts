@@ -1,5 +1,6 @@
 ﻿import { ChapterScene } from './ChapterScene';
 import { chapters } from './catalog';
+import { checkpointActiveMission, loadActiveMissionCheckpoint, reportGameSaveError } from '../../gameSave';
 import { getPlayerProfile } from '../../playerProfile';
 import { equatorBriefing, factText } from '../../data/chapter5/site';
 import { chapter5Facts, type Chapter5FactId } from '../../data/chapter5/facts';
@@ -7,7 +8,7 @@ import { chapter5Data } from '../../data/chapter5/data-screen';
 import { GROUP_WORDS } from '../../facts/sources';
 import { chapter5SourceLinks } from './survival/sourceLinks';
 import { stormAlertFactIds } from './survival/challengeFacts';
-import { regions } from '../../data/chapter5/regions';
+import { regions, type RegionId } from '../../data/chapter5/regions';
 import { initialChapter5State, chooseRegion, type Chapter5State } from '../../rules/chapter5/state';
 import { LABEL_WORDS } from '../../facts/types';
 import { intoTheDark } from '../../data/chapter5/challenges/into-the-dark';
@@ -25,7 +26,7 @@ import { freshFood } from '../../data/chapter5/challenges/fresh-food';
 import { advanceFreshFood, startFreshFood, type FoodAction } from '../../rules/chapter5/fresh-food';
 import { iceToAir } from '../../data/chapter5/challenges/ice-to-air';
 import { advanceIceToAir, startIceToAir, type IceAction } from '../../rules/chapter5/ice-to-air';
-import { trainingOrder, trainingStorageKey, initialTrainingProgress, finishChallenge, nextChallenge, bigConnections, type TrainingEntry, type TrainingChallenge, type TrainingProgress } from '../../rules/chapter5/training';
+import { trainingOrder, initialTrainingProgress, finishChallenge, nextChallenge, bigConnections, type TrainingEntry, type TrainingChallenge, type TrainingProgress } from '../../rules/chapter5/training';
 import { bestTrainingChange, type TrainingAttempt, type TrainingChoice } from '../../rules/chapter5/training-replay';
 import { alternatives, bestFactorComparison, replayAttempt, type WhatIfFactor } from '../../rules/chapter5/what-if';
 import { isMissionFailure } from '../../rules/chapter5/mission-result';
@@ -36,12 +37,104 @@ import equatorImageUrl from '../../../assets/images/apollo11-moonwalker.jpg?url'
 import { regionImages } from './survival/regionImages';
 import { SurvivalNavigation } from './survival/navigation';
 
+type SurvivalScreen = 'sites' | 'regions' | 'challenges' | 'storm' | 'challenge' | 'debrief';
+type SurvivalCheckpoint = Readonly<{
+  version: 1;
+  chosenRegion: RegionId | null;
+  progress: TrainingProgress;
+  replayMode: boolean;
+  screen: SurvivalScreen;
+  activeChallenge: TrainingChallenge | null;
+  activeStage: 'planning' | 'challenge';
+  stormSun: Sun;
+  stormCargo: Cargo;
+  entries: readonly TrainingEntry[];
+  attempts: readonly TrainingAttempt[];
+  currentAttempt: TrainingAttempt | null;
+}>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isTrainingAttempt(value: unknown): value is TrainingAttempt {
+  if (!isRecord(value)
+    || !trainingOrder.includes(value.challenge as TrainingChallenge)
+    || !regions.some(region => region.id === value.region)
+    || !Array.isArray(value.choices)
+    || !value.choices.every(choice => isRecord(choice)
+      && typeof choice.action === 'string'
+      && typeof choice.oxygen === 'number' && Number.isFinite(choice.oxygen))) return false;
+  const plan = value.plan;
+  if (plan === undefined) return true;
+  return isRecord(plan)
+    && (plan.sun === 'busy' || plan.sun === 'quiet')
+    && (plan.cargo === 'shelter' || plan.cargo === 'science')
+    && regions.some(region => region.id === plan.region)
+    && typeof plan.seed === 'number' && Number.isInteger(plan.seed);
+}
+
+function isSurvivalCheckpoint(value: unknown): value is SurvivalCheckpoint {
+  if (!isRecord(value) || value.version !== 1
+    || (value.chosenRegion !== null && !regions.some(region => region.id === value.chosenRegion))
+    || !isRecord(value.progress)
+    || !Array.isArray(value.progress.completed)
+    || !value.progress.completed.every((name, index) => name === trainingOrder[index])
+    || value.progress.completed.length > trainingOrder.length
+    || value.progress.finished !== (value.progress.completed.length === trainingOrder.length)
+    || typeof value.replayMode !== 'boolean'
+    || !['sites', 'regions', 'challenges', 'storm', 'challenge', 'debrief'].includes(value.screen as string)
+    || (value.activeChallenge !== null && !trainingOrder.includes(value.activeChallenge as TrainingChallenge))
+    || (value.activeStage !== 'planning' && value.activeStage !== 'challenge')
+    || (value.stormSun !== 'busy' && value.stormSun !== 'quiet')
+    || (value.stormCargo !== 'shelter' && value.stormCargo !== 'science')
+    || !Array.isArray(value.entries)
+    || !value.entries.every(entry => isRecord(entry)
+      && trainingOrder.includes(entry.challenge as TrainingChallenge)
+      && Number.isInteger(entry.day) && typeof entry.action === 'string'
+      && typeof entry.oxygen === 'number' && Number.isFinite(entry.oxygen)
+      && typeof entry.energyUsed === 'number' && Number.isFinite(entry.energyUsed)
+      && typeof entry.description === 'string' && typeof entry.changes === 'string'
+      && typeof entry.science === 'number' && Number.isFinite(entry.science))
+    || !Array.isArray(value.attempts)
+    || !value.attempts.every(isTrainingAttempt)
+    || (value.currentAttempt !== null && !isTrainingAttempt(value.currentAttempt))) return false;
+  return true;
+}
+
 export class SurvivalScene extends ChapterScene {
   private state: Chapter5State = initialChapter5State();
   constructor() { super(chapters[4]); }
 
   protected createMission(): void {
+    const saved = loadActiveMissionCheckpoint('survival');
+    let restored: SurvivalCheckpoint | undefined;
+    if (saved !== undefined) {
+      if (isSurvivalCheckpoint(saved)) restored = saved;
+      else if (isRecord(saved) && Array.isArray(saved.completedChallenges)
+        && saved.completedChallenges.every((name, index) => name === trainingOrder[index])
+        && saved.completedChallenges.length <= trainingOrder.length) {
+        const completed = saved.completedChallenges as TrainingChallenge[];
+        restored = {
+          version: 1,
+          chosenRegion: null,
+          progress: { completed, finished: completed.length === trainingOrder.length },
+          replayMode: completed.length === trainingOrder.length,
+          screen: 'sites',
+          activeChallenge: null,
+          activeStage: 'planning',
+          stormSun: 'busy',
+          stormCargo: 'shelter',
+          entries: [],
+          attempts: [],
+          currentAttempt: null,
+        };
+      } else {
+        reportGameSaveError('The saved Survival checkpoint is invalid. Start a new game in this player slot to reset it.');
+      }
+    }
     this.state = initialChapter5State();
+    if (restored?.chosenRegion) this.state = chooseRegion(this.state, restored.chosenRegion);
     this.add.rectangle(512, 320, 1024, 640, 0x081427).setDepth(100);
     const host = document.querySelector<HTMLElement>('#chapter-view');
     if (!host) throw new Error('Missing chapter view');
@@ -134,28 +227,41 @@ export class SurvivalScene extends ChapterScene {
       item.append(label, text, sources);
       return item;
     };
-    let progress: TrainingProgress = initialTrainingProgress();
-    let entries: TrainingEntry[] = [];
-    let attempts: TrainingAttempt[] = [];
+    let progress: TrainingProgress = restored?.progress ?? initialTrainingProgress();
+    let entries: TrainingEntry[] = [...(restored?.entries ?? [])];
+    let attempts: TrainingAttempt[] = [...(restored?.attempts ?? [])];
     let logStartIndex = 0;
-    try {
-      const saved = localStorage.getItem(trainingStorageKey);
-      if (saved === 'complete') progress = { completed: [...trainingOrder], finished: true };
-      else if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        const record = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as { completed?: unknown } : { completed: parsed };
-        const completed = record.completed;
-        if (Array.isArray(completed) && completed.every((name, index) => name === trainingOrder[index]) && completed.length <= trainingOrder.length) {
-          progress = { completed: completed as TrainingChallenge[], finished: completed.length === trainingOrder.length };
-        }
-      }
-    } catch { /* Training continues when storage is unavailable. */ }
-    let replayMode = progress.finished;
-    let currentAttempt: TrainingAttempt | null = null;
+    let replayMode = restored?.replayMode ?? progress.finished;
+    let currentAttempt: TrainingAttempt | null = restored?.currentAttempt ?? null;
     let pendingBranch: { attempt: TrainingAttempt; morning: number } | null = null;
+    let activeScreen: SurvivalScreen = restored?.screen ?? 'sites';
+    let activeChallenge: TrainingChallenge | null = restored?.activeChallenge ?? null;
+    let activeStage: 'planning' | 'challenge' = restored?.activeStage ?? 'planning';
+    let stormSun: Sun = restored?.stormSun ?? 'busy';
+    let stormCargo: Cargo = restored?.stormCargo ?? 'shelter';
+    let resumingAttempt = currentAttempt !== null;
+    const saveCheckpoint = (): void => {
+      const checkpoint: SurvivalCheckpoint = {
+        version: 1,
+        chosenRegion: this.state.chosenRegion,
+        progress,
+        replayMode,
+        screen: activeScreen,
+        activeChallenge,
+        activeStage,
+        stormSun,
+        stormCargo,
+        entries,
+        attempts,
+        currentAttempt,
+      };
+      checkpointActiveMission('survival', checkpoint);
+    };
+    this.events.once('shutdown', saveCheckpoint);
     const beginAttempt = (challenge: TrainingChallenge, plan?: Parameters<typeof startStormAlert>[0]) => {
       logStartIndex = entries.length;
       if (pendingBranch && pendingBranch.attempt.challenge === challenge) {
+        resumingAttempt = false;
         const { attempt, morning } = pendingBranch;
         const replayed = replayAttempt(attempt, undefined, morning);
         attempts.push(attempt);
@@ -164,9 +270,23 @@ export class SurvivalScene extends ChapterScene {
         currentAttempt = { ...attempt, choices: [...attempt.choices.slice(0, morning - 1)] };
         pendingBranch = null;
         logStartIndex = entries.length;
+        saveCheckpoint();
         return replayed.state;
       }
+      if (resumingAttempt && currentAttempt?.challenge === challenge) {
+        resumingAttempt = false;
+        try {
+          const replayed = replayAttempt(currentAttempt);
+          saveCheckpoint();
+          return replayed.state;
+        } catch (error) {
+          reportGameSaveError(error instanceof Error ? `The saved Survival choices could not be replayed: ${error.message}` : 'The saved Survival choices could not be replayed.');
+          currentAttempt = null;
+        }
+      }
+      resumingAttempt = false;
       currentAttempt = { challenge, region: this.state.chosenRegion ?? 'haworth', choices: [], plan };
+      saveCheckpoint();
       return null;
     };
     const record = (action: string, oxygen: number, energyUsed: number, description: string, changes: string, science: number, remaining: number, capacity: number) => {
@@ -181,8 +301,15 @@ export class SurvivalScene extends ChapterScene {
         const max = Math.max(0, ...earlier.map(entry => entry.energyUsed));
         if (max > 0) entries = entries.map((entry, index) => index >= start && index < entries.length - 1 && entry.energyUsed === max ? { ...entry, links: [...(entry.links ?? []), count] } : entry);
       }
+      saveCheckpoint();
     };
-    const saveAttempt = () => { if (currentAttempt) { attempts.push(currentAttempt); currentAttempt = null; } };
+    const saveAttempt = () => {
+      if (currentAttempt) {
+        attempts.push(currentAttempt);
+        currentAttempt = null;
+      }
+      saveCheckpoint();
+    };
     const progressStrip = (active: TrainingChallenge) => {
       const nav = document.createElement('nav'); nav.className = 'survival-progress-strip'; nav.setAttribute('aria-label', 'Training progress');
       for (const name of trainingOrder) {
@@ -237,6 +364,8 @@ export class SurvivalScene extends ChapterScene {
       }
     };
     const showFinalDebrief = () => {
+      activeScreen = 'debrief';
+      saveCheckpoint();
       heading('Training debrief');
       const turning = bestTrainingChange(attempts);
       paragraph(turning ? `â˜… Your turning point: ${turning.challenge}, day ${turning.day}. You could try ${turning.choice.action}${turning.choice.oxygen ? ` and ${turning.choice.oxygen} kg oxygen` : ''}.` : 'â˜… You did well! No single change improved the recorded training.');
@@ -285,9 +414,11 @@ export class SurvivalScene extends ChapterScene {
       const challenge = currentAttempt.challenge;
       saveAttempt();
       progress = finishChallenge(progress, challenge);
-      try { localStorage.setItem(trainingStorageKey, JSON.stringify({ completed: progress.completed })); } catch { /* The current session still works. */ }
       if (progress.finished) {
         replayMode = true;
+        activeChallenge = null;
+        activeScreen = 'debrief';
+        saveCheckpoint();
         navigation.replace(showFinalDebrief);
       } else launch(nextChallenge(progress)!, true);
     };
@@ -444,7 +575,7 @@ export class SurvivalScene extends ChapterScene {
               const tryTurning = document.createElement('button');
               tryTurning.type = 'button';
               tryTurning.textContent = `Try this idea from day ${turning.day}`;
-              tryTurning.addEventListener('click', () => { challengeState = replayToMorning(challengeState.history, turning.day); chapterLog = [...previousLog, ...challengeState.log]; if (currentAttempt) { entries = entries.slice(0, entries.length - currentAttempt.choices.length + turning.day - 1); currentAttempt = { ...currentAttempt, choices: currentAttempt.choices.slice(0, turning.day - 1) }; } render(); });
+              tryTurning.addEventListener('click', () => { challengeState = replayToMorning(challengeState.history, turning.day); chapterLog = [...previousLog, ...challengeState.log]; if (currentAttempt) { entries = entries.slice(0, entries.length - currentAttempt.choices.length + turning.day - 1); currentAttempt = { ...currentAttempt, choices: currentAttempt.choices.slice(0, turning.day - 1) }; } saveCheckpoint(); render(); });
               content.append(tryTurning);
               if (getPlayerProfile().ageRange !== '10-12' && currentAttempt) showWhatIf(content, currentAttempt, turning.day, { action: turning.alternative.action, oxygen: turning.alternative.oxygenKg });
             } else addText('p', 'â˜… You did well! No single change improved this replay.');
@@ -484,7 +615,7 @@ export class SurvivalScene extends ChapterScene {
               const retry = document.createElement('button');
               retry.type = 'button';
               retry.textContent = `Try again from day ${result.day}`;
-              retry.addEventListener('click', () => { challengeState = replayToMorning(challengeState.history, result.day); chapterLog = [...previousLog, ...challengeState.log]; if (currentAttempt) { entries = entries.slice(0, entries.length - currentAttempt.choices.length + result.day - 1); currentAttempt = { ...currentAttempt, choices: currentAttempt.choices.slice(0, result.day - 1) }; } render(); });
+              retry.addEventListener('click', () => { challengeState = replayToMorning(challengeState.history, result.day); chapterLog = [...previousLog, ...challengeState.log]; if (currentAttempt) { entries = entries.slice(0, entries.length - currentAttempt.choices.length + result.day - 1); currentAttempt = { ...currentAttempt, choices: currentAttempt.choices.slice(0, result.day - 1) }; } saveCheckpoint(); render(); });
               content.append(retry);
               const onward = document.createElement('button');
               onward.type = 'button';
@@ -550,8 +681,10 @@ export class SurvivalScene extends ChapterScene {
       render();
     };
     const showStormPlanning = () => {
-      let sun: Sun = pendingBranch?.attempt.plan?.sun ?? 'busy';
-      let cargo: Cargo = pendingBranch?.attempt.plan?.cargo ?? 'shelter';
+      let sun: Sun = pendingBranch?.attempt.plan?.sun ?? currentAttempt?.plan?.sun ?? stormSun;
+      let cargo: Cargo = pendingBranch?.attempt.plan?.cargo ?? currentAttempt?.plan?.cargo ?? stormCargo;
+      activeScreen = 'storm';
+      saveCheckpoint();
       const renderPlanning = () => {
         heading('Plan Storm alert');
         progressStrip('Storm alert');
@@ -563,7 +696,12 @@ export class SurvivalScene extends ChapterScene {
         sunGroup.setAttribute('aria-label', 'Choose the Sun');
         const sunTitle = document.createElement('h2'); sunTitle.textContent = 'Choose the Sun'; sunGroup.append(sunTitle);
         for (const choice of ['busy', 'quiet'] as const) {
-          const item = button(choice === 'busy' ? 'Busy Sun' : 'Quiet Sun', () => { sun = choice; renderPlanning(); }, sunGroup);
+          const item = button(choice === 'busy' ? 'Busy Sun' : 'Quiet Sun', () => {
+            sun = choice;
+            stormSun = choice;
+            saveCheckpoint();
+            renderPlanning();
+          }, sunGroup);
           item.setAttribute('aria-pressed', String(sun === choice));
           item.dataset.planChoice = choice;
         }
@@ -572,13 +710,18 @@ export class SurvivalScene extends ChapterScene {
         cargoGroup.setAttribute('aria-label', 'Choose your cargo');
         const cargoTitle = document.createElement('h2'); cargoTitle.textContent = 'Choose your cargo'; cargoGroup.append(cargoTitle);
         for (const choice of ['shelter', 'science'] as const) {
-          const item = button(choice === 'shelter' ? 'Shelter supplies' : 'Extra science kit', () => { cargo = choice; renderPlanning(); }, cargoGroup);
+          const item = button(choice === 'shelter' ? 'Shelter supplies' : 'Extra science kit', () => {
+            cargo = choice;
+            stormCargo = choice;
+            saveCheckpoint();
+            renderPlanning();
+          }, cargoGroup);
           item.setAttribute('aria-pressed', String(cargo === choice));
           item.dataset.planChoice = choice;
         }
         choices.append(sunGroup, cargoGroup);
         panel.append(choices);
-        const plan = pendingBranch?.attempt.plan ?? { sun, cargo, region: this.state.chosenRegion ?? 'haworth', seed: settings.stormChallengeSeed };
+        const plan = pendingBranch?.attempt.plan ?? currentAttempt?.plan ?? { sun, cargo, region: this.state.chosenRegion ?? 'haworth', seed: settings.stormChallengeSeed };
         const estimate = prediction(plan);
         paragraph(`Predicted cosmic rays: ${estimate.cosmic} mSv. An unshielded storm could be anywhere from 0 to ${estimate.maxStorm} mSv (game estimate); nobody can predict storms. A moonwalk can add more. Single-storm line: ${estimate.limit} mSv.`);
         const stormSourceNote = document.createElement('p');
@@ -589,6 +732,12 @@ export class SurvivalScene extends ChapterScene {
         if (plan.region === 'mons-mouton') paragraph(getPlayerProfile().ageRange === '10-12' ? 'Mons Mouton has challenging ground, so in this training the walk back adds 20% of the storm dose instead of 10%.' : 'Mons Mouton has rough ground. The longer walk back adds more radiation.');
         const start = button('Start Storm alert', () => {
           const runPlan = pendingBranch?.attempt.plan ?? { ...plan, seed: Math.floor(Math.random() * 0x1_0000_0000) };
+          activeScreen = 'challenge';
+          activeChallenge = 'Storm alert';
+          activeStage = 'challenge';
+          stormSun = sun;
+          stormCargo = cargo;
+          saveCheckpoint();
           const resumed = beginAttempt('Storm alert', runPlan);
           let state = resumed ? resumed as ReturnType<typeof startStormAlert> : startStormAlert(runPlan);
           const renderDay = () => {
@@ -663,7 +812,10 @@ export class SurvivalScene extends ChapterScene {
           };
           renderDay();
         });
-        if (pendingBranch) { start.click(); return; }
+        if (pendingBranch || (resumingAttempt && currentAttempt?.challenge === 'Storm alert' && activeStage === 'challenge')) {
+          start.click();
+          return;
+        }
       };
       renderPlanning();
     };
@@ -873,7 +1025,13 @@ export class SurvivalScene extends ChapterScene {
       };
       render();
     };
-    const launch = (name: TrainingChallenge, replace = false) => {
+    const launch = (name: TrainingChallenge, replace = false, resume = false) => {
+      activeChallenge = name;
+      if (!resume) {
+        activeScreen = name === 'Storm alert' ? 'storm' : 'challenge';
+        activeStage = name === 'Storm alert' ? 'planning' : 'challenge';
+      }
+      saveCheckpoint();
       if (name === 'Into the dark') navigation.visit(showIntoTheDark, replace);
       else if (name === 'Storm alert') navigation.visit(showStormPlanning, replace);
       else if (name === 'Can you hear us?') navigation.visit(showContact, replace);
@@ -881,6 +1039,9 @@ export class SurvivalScene extends ChapterScene {
       else navigation.visit(showIceToAir, replace);
     };
     const showChallenges = () => {
+      activeScreen = 'challenges';
+      activeChallenge = null;
+      saveCheckpoint();
       heading('Choose a training challenge');
       const region = regions.find((entry) => entry.id === this.state.chosenRegion);
       paragraph(`Chosen region: ${region?.name}`);
@@ -893,6 +1054,9 @@ export class SurvivalScene extends ChapterScene {
 
     };
     const showRegions = () => {
+      activeScreen = 'regions';
+      activeChallenge = null;
+      saveCheckpoint();
       heading('Choose a south pole region');
       panel.append(factElement('moonPlaces.nineRegions'));
       paragraph('Check before using: no final landing site has been chosen.');
@@ -958,6 +1122,8 @@ export class SurvivalScene extends ChapterScene {
         select.setAttribute('aria-pressed', String(this.state.chosenRegion === region.id));
         select.addEventListener('click', () => {
           this.state = chooseRegion(this.state, region.id);
+          activeScreen = 'challenges';
+          saveCheckpoint();
           navigation.visit(showChallenges);
         });
         card.append(select);
@@ -997,6 +1163,9 @@ export class SurvivalScene extends ChapterScene {
       paragraph("NASA is looking at the south pole instead. Let's go there!");
     };
     const showSites = (highlightSouthPole = false) => {
+      activeScreen = 'sites';
+      activeChallenge = null;
+      saveCheckpoint();
       heading('Where will you train?');
       paragraph('Choose a place to explore for your Moon base.');
       button('Near the equator', () => navigation.visit(showEquator, false, () => showSites(true)));
@@ -1008,6 +1177,12 @@ export class SurvivalScene extends ChapterScene {
       }
     };
     navigation.reset();
-    navigation.visit(showSites);
+    if (!restored) navigation.visit(showSites);
+    else if (restored.screen === 'regions') navigation.visit(showRegions);
+    else if (restored.screen === 'challenges') navigation.visit(showChallenges);
+    else if (restored.screen === 'debrief') navigation.visit(showFinalDebrief);
+    else if ((restored.screen === 'challenge' || restored.screen === 'storm') && restored.activeChallenge) {
+      launch(restored.activeChallenge, true, true);
+    } else navigation.visit(showSites);
   }
 }

@@ -150,6 +150,27 @@ test('Expansion orders cargo, builds with collected materials, and returns to th
   await expect(canvas).not.toHaveAttribute('data-expansion-phase', /.+/);
 }, { timeout: 60000 });
 
+test('Expansion restores collected cargo, inventory, and astronaut position after reload', async ({ page }) => {
+  const { canvas, bounds } = await openExpansion(page);
+  await beginOrder(page, bounds);
+  await confirmRecommendedOrder(page, bounds);
+  await expect(canvas).toHaveAttribute('data-expansion-phase', 'collect');
+  await walk(page, bounds, [[2, 3], [3, 3], [3, 2], [4, 2], [5, 2]]);
+  await expect(canvas).toHaveAttribute('data-expansion-supplies', '1');
+  const inventory = await canvas.getAttribute('data-expansion-inventory');
+  const astronaut = await canvas.getAttribute('data-expansion-astronaut');
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('region', { name: 'Player 1 save slot' }).getByRole('button', { name: 'Resume' }).click();
+
+  await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'expansion');
+  await expect(canvas).toHaveAttribute('data-expansion-phase', 'collect', { timeout: 15000 });
+  await expect(canvas).toHaveAttribute('data-expansion-supplies', '1');
+  await expect(canvas).toHaveAttribute('data-expansion-inventory', inventory ?? '');
+  await expect(canvas).toHaveAttribute('data-expansion-astronaut', astronaut ?? '');
+});
+
 test('Expansion ends the mission if the astronaut misses the solar flare shelter deadline', async ({ page }) => {
   const { canvas, bounds } = await openExpansion(page);
   await beginOrder(page, bounds);

@@ -21,6 +21,31 @@ export interface AstronautState {
   readonly supplies: number;
 }
 
+export function isLandingState(value: unknown): value is LandingState {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const state = value as Record<string, unknown>;
+  return ['x', 'y', 'horizontalSpeed', 'verticalSpeed', 'fuel', 'oxygen']
+    .every((key) => typeof state[key] === 'number' && Number.isFinite(state[key]))
+    && (state.x as number) >= 40 && (state.x as number) <= 984
+    && (state.y as number) >= 0
+    && Math.abs(state.horizontalSpeed as number) <= 100
+    && (state.verticalSpeed as number) >= -55 && (state.verticalSpeed as number) <= 105
+    && (state.fuel as number) >= 0 && (state.fuel as number) <= 100
+    && (state.oxygen as number) >= 0 && (state.oxygen as number) <= 100;
+}
+
+export function isAstronautState(value: unknown): value is AstronautState {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const state = value as Record<string, unknown>;
+  return ['x', 'y', 'oxygen', 'battery', 'supplies']
+    .every((key) => typeof state[key] === 'number' && Number.isFinite(state[key]))
+    && (state.x as number) >= 80 && (state.x as number) <= 944
+    && (state.y as number) >= 282 && (state.y as number) <= 388
+    && (state.oxygen as number) >= 0 && (state.oxygen as number) <= 100
+    && (state.battery as number) >= 0 && (state.battery as number) <= 100
+    && Number.isInteger(state.supplies) && (state.supplies as number) >= 0 && (state.supplies as number) <= 5;
+}
+
 export type SupplyKind = 'oxygen' | 'battery' | 'supplies';
 
 export const LANDING_SURFACE_Y = 390;

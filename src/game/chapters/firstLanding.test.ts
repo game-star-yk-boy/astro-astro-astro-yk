@@ -12,9 +12,18 @@ import {
   getAstronautWalkingPose,
   stepAstronaut,
   stepLanding,
+  isAstronautState,
+  isLandingState,
 } from './firstLanding/rules';
 
 describe('first landing flight and astronaut rules', () => {
+  it('accepts valid checkpoint state and rejects values outside the simulation bounds', () => {
+    expect(isLandingState(LANDING_START)).toBe(true);
+    expect(isLandingState({ ...LANDING_START, fuel: 101 })).toBe(false);
+    expect(isAstronautState(ASTRONAUT_START)).toBe(true);
+    expect(isAstronautState({ ...ASTRONAUT_START, supplies: 6 })).toBe(false);
+  });
+
   it('uses fuel to slow the lander during descent', () => {
     const state = {
       x: 600, y: 300, horizontalSpeed: 0, verticalSpeed: 40, fuel: 100, oxygen: 100,

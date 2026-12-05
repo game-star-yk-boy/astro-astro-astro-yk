@@ -29,6 +29,27 @@ export type RobotsState = {
   message: string;
 };
 
+export function isRobotsState(value: unknown): value is RobotsState {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const state = value as Record<string, unknown>;
+  const phases: RobotsPhase[] = ['site-choice', 'briefing', 'transfer', 'approach', 'landing', 'driving', 'complete', 'crashed'];
+  const isPoint = (point: unknown): boolean => typeof point === 'object' && point !== null
+    && typeof (point as Record<string, unknown>).x === 'number'
+    && Number.isFinite((point as Record<string, number>).x)
+    && typeof (point as Record<string, unknown>).y === 'number'
+    && Number.isFinite((point as Record<string, number>).y);
+  return phases.includes(state.phase as RobotsPhase)
+    && (state.site === null || state.site === ROVER_SITES.sunnyRidge || state.site === ROVER_SITES.shadowedCrater)
+    && ['x', 'y', 'vx', 'vy', 'heading', 'fuel', 'battery', 'signal', 'autonomy']
+      .every((key) => typeof state[key] === 'number' && Number.isFinite(state[key]))
+    && Array.isArray(state.mappedTiles) && state.mappedTiles.every((item) => typeof item === 'string')
+    && Array.isArray(state.photos) && state.photos.every((item) => typeof item === 'string')
+    && typeof state.waterSampled === 'boolean'
+    && typeof state.parked === 'boolean'
+    && Array.isArray(state.path) && state.path.every(isPoint)
+    && typeof state.message === 'string';
+}
+
 export const CARGO_WORLD = {
   width: 1000,
   height: 600,

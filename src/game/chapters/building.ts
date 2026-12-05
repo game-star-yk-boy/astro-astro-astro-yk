@@ -1,5 +1,6 @@
 import { ChapterScene } from './ChapterScene';
 import { chapters } from './catalog';
+import { checkpointActiveMission, loadActiveMissionCheckpoint, reportGameSaveError } from '../../gameSave';
 import {
   applyMachineAction,
   beginMachineOperation,
@@ -7,6 +8,7 @@ import {
   createBuildingState,
   finishMachineOperation,
   getExcavatorBoomAngle,
+  isBuildingState,
   moveActiveMachine,
   releaseCraneLoad,
   selectCargoKit,
@@ -16,6 +18,7 @@ import {
 
 export class BuildingScene extends ChapterScene {
   private updateMachine?: (deltaSeconds: number) => void;
+  private checkpointElapsed = 0;
   private readonly machineControls: Record<keyof MachineControls, boolean> = {
     left: false,
     right: false,
@@ -38,6 +41,12 @@ export class BuildingScene extends ChapterScene {
     this.drawEarthBackdrop();
 
     let state = createBuildingState();
+    const saved = loadActiveMissionCheckpoint('building');
+    if (saved !== undefined) {
+      if (isBuildingState(saved)) state = { ...saved };
+      else reportGameSaveError('The saved Building checkpoint is invalid. Start a new game in this player slot to reset it.');
+    }
+    this.checkpointElapsed = 0;
     const panel = document.createElement('section');
     panel.className = 'outpost-panel';
     panel.dataset.missionPanel = 'building';
@@ -459,6 +468,7 @@ export class BuildingScene extends ChapterScene {
       else if (action === 'lab') state = applyMachineAction(state, 'lab');
       else if (action === 'replay') state = createBuildingState();
       render();
+      checkpointActiveMission('building', state);
     };
 
     const onClick = (event: Event): void => {
@@ -478,6 +488,7 @@ export class BuildingScene extends ChapterScene {
         return;
       }
       render();
+      checkpointActiveMission('building', state);
     };
 
     const keyboard = this.input.keyboard;
@@ -546,6 +557,11 @@ export class BuildingScene extends ChapterScene {
       if (nextState === state) return;
       state = nextState;
       render();
+      this.checkpointElapsed += deltaSeconds;
+      if (this.checkpointElapsed >= 1) {
+        this.checkpointElapsed = 0;
+        checkpointActiveMission('building', state);
+      }
     };
     let cleaned = false;
     const cleanup = (): void => {
@@ -553,6 +569,7 @@ export class BuildingScene extends ChapterScene {
       cleaned = true;
       this.updateMachine = undefined;
       releaseControls();
+      checkpointActiveMission('building', state);
       controlCleanup.forEach((removeListeners) => removeListeners());
       panel.removeEventListener('click', onClick);
       window.removeEventListener('blur', releaseControls);
@@ -576,6 +593,7 @@ export class BuildingScene extends ChapterScene {
     this.events.once('shutdown', cleanup, this);
     this.events.once('destroy', cleanup, this);
     render();
+    checkpointActiveMission('building', state);
   }
 
   private drawEarthBackdrop(): void {

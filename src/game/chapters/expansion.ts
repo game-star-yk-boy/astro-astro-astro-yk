@@ -1,5 +1,6 @@
 import { ChapterScene } from './ChapterScene';
 import { chapters } from './catalog';
+import { checkpointActiveMission, loadActiveMissionCheckpoint, reportGameSaveError } from '../../gameSave';
 import {
     applyExpansionFlareExposure,
     applyExpansionDustEvent,
@@ -29,6 +30,72 @@ import { getExpansionResourceState } from './expansion/visuals';
 
 type BuildingKind = ExpansionBuildingKind;
 type Phase = ExpansionPhase;
+type ExpansionCheckpoint = Readonly<{
+    version: 1;
+    astronaut: Point;
+    crates: readonly Omit<SupplyCrate, 'marker'>[];
+    structures: readonly Omit<Structure, 'marker'>[];
+    phase: Phase;
+    order: ExpansionMaterialInventory;
+    inventory: ExpansionMaterialInventory;
+    dustEventStatus: ExpansionDustEventStatus;
+    dustEventTimer: number;
+    resumePhaseAfterDustEvent: 'collect' | 'build';
+    restoreCargoPhase: 'collect' | 'build' | null;
+    selectedBuilding?: BuildingKind;
+    message: string;
+    energy: number;
+    oxygen: number;
+    suitIntegrity: number;
+    radiationDose: number;
+    missionScore: number;
+}>;
+
+function isExpansionCheckpoint(value: unknown): value is ExpansionCheckpoint {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+    const saved = value as Record<string, unknown>;
+    const isRecord = (candidate: unknown): candidate is Record<string, unknown> =>
+        typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate);
+    const isInventory = (inventory: unknown): inventory is ExpansionMaterialInventory =>
+        typeof inventory === 'object' && inventory !== null && !Array.isArray(inventory)
+        && EXPANSION_MATERIALS.every(({ id }) => {
+            const amount = (inventory as Record<string, unknown>)[id];
+            return typeof amount === 'number' && Number.isInteger(amount) && amount >= 0;
+        });
+    const isPoint = (point: unknown): point is Point => typeof point === 'object' && point !== null
+        && Number.isInteger((point as Record<string, unknown>).x)
+        && Number.isInteger((point as Record<string, unknown>).y)
+        && (point as Point).x >= 0 && (point as Point).x < 10
+        && (point as Point).y >= 0 && (point as Point).y < 7;
+    const buildingKinds: readonly string[] = ['outpost', 'greenhouse', 'solar', 'relay', 'shelter', 'garage', 'recycler'];
+    const phases: readonly Phase[] = ['intro', 'order', 'delivery', 'collect', 'hazard', 'build', 'complete', 'failed'];
+    return saved.version === 1
+        && isPoint(saved.astronaut)
+        && Array.isArray(saved.crates)
+        && saved.crates.every((crate) => isRecord(crate)
+            && isPoint(crate)
+            && EXPANSION_MATERIALS.some(({ id }) => id === crate.material)
+            && Number.isInteger(crate.quantity)
+            && (crate.quantity as number) > 0
+            && typeof crate.collected === 'boolean')
+        && Array.isArray(saved.structures)
+        && saved.structures.every((structure) => isRecord(structure)
+            && isPoint(structure)
+            && buildingKinds.includes(structure.kind as string))
+        && phases.includes(saved.phase as Phase)
+        && isInventory(saved.order)
+        && isInventory(saved.inventory)
+        && ['inactive', 'warning', 'exposed', 'protected'].includes(saved.dustEventStatus as string)
+        && typeof saved.dustEventTimer === 'number' && Number.isFinite(saved.dustEventTimer) && saved.dustEventTimer >= 0
+        && (saved.resumePhaseAfterDustEvent === 'collect' || saved.resumePhaseAfterDustEvent === 'build')
+        && (saved.restoreCargoPhase === null || saved.restoreCargoPhase === 'collect' || saved.restoreCargoPhase === 'build')
+        && (saved.selectedBuilding === undefined || buildingKinds.includes(saved.selectedBuilding as string))
+        && typeof saved.message === 'string'
+        && ['energy', 'oxygen', 'suitIntegrity', 'radiationDose']
+            .every((key) => typeof saved[key] === 'number' && Number.isFinite(saved[key])
+                && (saved[key] as number) >= 0 && (saved[key] as number) <= MAX_RESOURCE)
+        && typeof saved.missionScore === 'number' && Number.isInteger(saved.missionScore) && saved.missionScore >= 0;
+}
 
 interface Point {
     x: number;
@@ -185,6 +252,8 @@ export class ExpansionScene extends ChapterScene {
     private cargoLander?: Phaser.GameObjects.Container;
     private cargoEnginePlume?: Phaser.GameObjects.Graphics;
     private cargoLanderPhase?: CargoLanderAnimationPhase;
+    private restoreCargoPhase: 'collect' | 'build' | null = null;
+    private checkpointElapsed = 0;
     private readonly stars: Phaser.GameObjects.Arc[] = [];
     private solarFlareLayer?: Phaser.GameObjects.Container;
     private solarFlareBanner?: Phaser.GameObjects.Container;
@@ -238,6 +307,8 @@ export class ExpansionScene extends ChapterScene {
         this.cargoPadMarker = undefined;
         this.cargoLander = undefined;
         this.cargoLanderPhase = undefined;
+        this.restoreCargoPhase = null;
+        this.checkpointElapsed = 0;
         this.solarFlareLayer = undefined;
         this.solarFlareBanner = undefined;
     }
@@ -245,6 +316,45 @@ export class ExpansionScene extends ChapterScene {
     protected createMission(): void {
         if (!this.input.keyboard) {
             throw new Error('Keyboard input is required to play the Expansion chapter.');
+        }
+
+        const saved = loadActiveMissionCheckpoint('expansion');
+        let restoredPhase: Phase | undefined;
+        if (saved !== undefined) {
+            if (!isExpansionCheckpoint(saved)) {
+                reportGameSaveError('The saved Expansion checkpoint is invalid. Start a new game in this player slot to reset it.');
+            } else {
+                restoredPhase = saved.phase;
+                this.astronaut = { ...saved.astronaut };
+                this.crates.splice(0, this.crates.length, ...saved.crates.map((crate) => ({ ...crate })));
+                this.structures.splice(0, this.structures.length, ...saved.structures.map((structure) => ({ ...structure })));
+                this.phase = saved.phase;
+                this.order = { ...saved.order };
+                this.inventory = { ...saved.inventory };
+                this.dustEventStatus = saved.dustEventStatus;
+                this.dustEventTimer = saved.dustEventTimer;
+                this.resumePhaseAfterDustEvent = saved.resumePhaseAfterDustEvent;
+                this.restoreCargoPhase = saved.restoreCargoPhase;
+                this.selectedBuilding = saved.selectedBuilding;
+                this.message = saved.message;
+                this.energy = saved.energy;
+                this.oxygen = saved.oxygen;
+                this.suitIntegrity = saved.suitIntegrity;
+                this.radiationDose = saved.radiationDose;
+                this.missionScore = saved.missionScore;
+                if (saved.phase === 'hazard') {
+                    restoredPhase = saved.resumePhaseAfterDustEvent;
+                    this.dustEventStatus = 'inactive';
+                    this.dustEventTimer = 0;
+                    this.message = 'The solar weather alert passed while the mission was paused. Continue from a safe phase.';
+                } else if (saved.phase === 'delivery' && saved.restoreCargoPhase) {
+                    restoredPhase = saved.restoreCargoPhase;
+                }
+                if (restoredPhase === 'collect' || restoredPhase === 'build') {
+                    this.restoreCargoPhase = restoredPhase;
+                    this.phase = 'delivery';
+                }
+            }
         }
 
         this.cursors = this.input.keyboard.createCursorKeys();
@@ -266,9 +376,15 @@ export class ExpansionScene extends ChapterScene {
         this.refreshHud();
         this.updateResourceBars(1);
         this.drawMissionBriefing();
+        if (this.phase !== 'intro') this.briefingLayer.setVisible(false);
+        if (this.phase === 'order') this.drawOrderTerminal();
+        else if (this.phase === 'delivery') this.drawCargoLandingAnimation();
+        else if (this.phase === 'complete' || this.phase === 'failed') this.refreshHud();
+        if (this.selectedBuilding) this.showSelection();
 
         this.input.on('pointerdown', this.handlePointerDown, this);
         this.events.once('shutdown', () => {
+            this.saveCheckpoint();
             this.input.off('pointerdown', this.handlePointerDown, this);
             this.clearSolarFlareAnimation();
             this.clearCargoDeliveryVisuals();
@@ -289,9 +405,15 @@ export class ExpansionScene extends ChapterScene {
             delete this.game.canvas.dataset.expansionSuitIntegrity;
             delete this.game.canvas.dataset.expansionRadiationDose;
         });
+        this.saveCheckpoint();
     }
 
     update(_time: number, delta: number) {
+        this.checkpointElapsed += delta;
+        if (this.checkpointElapsed >= 1000) {
+            this.checkpointElapsed = 0;
+            this.saveCheckpoint();
+        }
         const startKeyDown = this.startEnterKey.isDown || this.startSpaceKey.isDown;
         if (this.phase === 'intro') {
             if (startKeyDown && !this.startKeyWasDown) {
@@ -370,6 +492,31 @@ export class ExpansionScene extends ChapterScene {
                 this.refreshHud();
             }
         }
+    }
+
+    private saveCheckpoint(): void {
+        const checkpoint: ExpansionCheckpoint = {
+            version: 1,
+            astronaut: { ...this.astronaut },
+            crates: this.crates.map(({ x, y, material, quantity, collected }) =>
+                ({ x, y, material, quantity, collected })),
+            structures: this.structures.map(({ x, y, kind }) => ({ x, y, kind })),
+            phase: this.phase,
+            order: { ...this.order },
+            inventory: { ...this.inventory },
+            dustEventStatus: this.dustEventStatus,
+            dustEventTimer: this.dustEventTimer,
+            resumePhaseAfterDustEvent: this.resumePhaseAfterDustEvent,
+            restoreCargoPhase: this.restoreCargoPhase,
+            selectedBuilding: this.selectedBuilding,
+            message: this.message,
+            energy: this.energy,
+            oxygen: this.oxygen,
+            suitIntegrity: this.suitIntegrity,
+            radiationDose: this.radiationDose,
+            missionScore: this.missionScore,
+        };
+        checkpointActiveMission('expansion', checkpoint);
     }
 
     private getDirection(): Point | undefined {
@@ -532,6 +679,8 @@ export class ExpansionScene extends ChapterScene {
             material.color
         );
         this.refreshHud();
+        this.saveCheckpoint();
+        this.saveCheckpoint();
     }
 
     private beginDustEvent() {
@@ -547,6 +696,7 @@ export class ExpansionScene extends ChapterScene {
         this.message = `SOLAR FLARE INCOMING! Reach the outpost in ${SOLAR_FLARE_WARNING_SECONDS} seconds.`;
         this.drawSolarFlareAnimation();
         this.refreshHud();
+        this.saveCheckpoint();
     }
 
     private scheduleNextDustEvent() {
@@ -581,6 +731,7 @@ export class ExpansionScene extends ChapterScene {
             0x9beac2
         );
         this.finishDustEvent();
+        this.saveCheckpoint();
     }
 
     private finishDustEvent() {
@@ -590,6 +741,7 @@ export class ExpansionScene extends ChapterScene {
         this.phase = this.resumePhaseAfterDustEvent;
         this.scheduleNextDustEvent();
         this.refreshHud();
+        this.saveCheckpoint();
     }
 
     private drawSolarFlareAnimation() {
@@ -708,6 +860,8 @@ export class ExpansionScene extends ChapterScene {
 
         if (this.phase === 'complete' || this.phase === 'failed') {
             if (pointer.x >= 417 && pointer.x <= 607 && pointer.y >= 434 && pointer.y <= 478) {
+                this.init();
+                this.saveCheckpoint();
                 this.scene.restart();
             }
             return;
@@ -726,6 +880,7 @@ export class ExpansionScene extends ChapterScene {
                     this.updateResources(0, true, direction);
                 }
                 this.refreshHud();
+                this.saveCheckpoint();
             }
             return;
         }
@@ -746,11 +901,13 @@ export class ExpansionScene extends ChapterScene {
         if (this.energy < 10) {
             this.message = 'Not enough energy to repair. Return to the outpost and press E to recharge.';
             this.refreshHud();
+            this.saveCheckpoint();
             return;
         }
         if (this.suitIntegrity > 92) {
             this.message = 'Your suit shield is in good shape. Save the repair kit for later.';
             this.refreshHud();
+            this.saveCheckpoint();
             return;
         }
 
@@ -760,6 +917,7 @@ export class ExpansionScene extends ChapterScene {
         this.message = 'Suit patching... stay still for a moment.';
         this.showFloatingText(this.tileCenter(this.astronaut), 'SUIT PATCHED', 0x7cdbed);
         this.refreshHud();
+        this.saveCheckpoint();
     }
 
     private useNearbyStation() {
@@ -789,6 +947,7 @@ export class ExpansionScene extends ChapterScene {
             : 'Safe outpost stop! Oxygen refilled, batteries charged and suit checked.';
         this.showFloatingText(this.tileCenter(station), 'SAFE STOP  +O₂  +⚡', 0x9beac2);
         this.refreshHud();
+        this.saveCheckpoint();
     }
 
     private placeBuilding(pointerX: number, pointerY: number) {
@@ -866,6 +1025,7 @@ export class ExpansionScene extends ChapterScene {
         }
         this.showFloatingText(this.tileCenter(tile), `${option.title.toUpperCase()} BUILT`, option.color);
         this.refreshHud();
+        this.saveCheckpoint();
     }
 
     private failMission(reason: string) {
@@ -876,6 +1036,7 @@ export class ExpansionScene extends ChapterScene {
         this.message = reason;
         this.refreshHud();
         this.drawEndOverlay(false);
+        this.saveCheckpoint();
     }
 
     private beginMission() {
@@ -887,6 +1048,7 @@ export class ExpansionScene extends ChapterScene {
         this.briefingLayer.setVisible(false);
         this.drawOrderTerminal();
         this.refreshHud();
+        this.saveCheckpoint();
     }
 
     private drawOrderTerminal() {
@@ -1103,6 +1265,7 @@ export class ExpansionScene extends ChapterScene {
         }
         this.order = nextOrder;
         this.drawOrderTerminal();
+        this.saveCheckpoint();
     }
 
     private canConfirmOrder() {
@@ -1144,6 +1307,7 @@ export class ExpansionScene extends ChapterScene {
         this.message = 'Cargo lander inbound. Watch the marked landing site.';
         this.drawCargoLandingAnimation();
         this.refreshHud();
+        this.saveCheckpoint();
     }
 
     private drawCargoLandingAnimation() {
@@ -1263,11 +1427,15 @@ export class ExpansionScene extends ChapterScene {
                                     return;
                                 }
                                 this.cargoLanderPhase = 'landed';
-                                this.phase = 'collect';
-                                this.message = 'Lander is down! Collect the marked material crates one by one.';
+                                this.phase = this.restoreCargoPhase ?? 'collect';
+                                this.restoreCargoPhase = null;
+                                this.message = this.phase === 'build'
+                                    ? 'Cargo restored. Use the delivered materials to build three upgrades.'
+                                    : 'Lander is down! Collect the marked material crates one by one.';
                                 this.scheduleNextDustEvent();
                                 this.crates.forEach((crate) => this.drawCrate(crate));
                                 this.refreshHud();
+                                this.saveCheckpoint();
                             }
                         });
                     }
@@ -1901,7 +2069,7 @@ export class ExpansionScene extends ChapterScene {
         ).setStrokeStyle(1, 0xd6c6a5, 0.45).setDepth(8));
 
         this.drawPowerNetwork();
-        this.crates.forEach((crate) => this.drawCrate(crate));
+        if (this.phase !== 'delivery') this.crates.forEach((crate) => this.drawCrate(crate));
         this.structures.forEach((structure) => this.drawStructure(structure));
     }
 
@@ -2843,5 +3011,6 @@ export class ExpansionScene extends ChapterScene {
         });
         this.showSelection();
         this.refreshHud();
+        this.saveCheckpoint();
     }
 }

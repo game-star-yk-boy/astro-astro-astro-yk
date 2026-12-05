@@ -1,12 +1,6 @@
-import { openMission } from './helpers/onboarding';
+import { enterDirectory, openMission } from './helpers/onboarding';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-
-async function enterDirectory(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.locator('input[name="ageRange"][value="7-9"]').check();
-  await page.getByRole('button', { name: 'Continue to missions' }).click();
-}
 
 async function holdUntil(page: Page, key: string, condition: () => Promise<void>): Promise<void> {
   await page.keyboard.down(key);
@@ -48,7 +42,7 @@ async function steerIntoRange(
 
 test('operate the crane and excavator to build the outpost, then return to missions', async ({ page }) => {
   test.setTimeout(90_000);
-  await enterDirectory(page);
+  await enterDirectory(page, '7-9');
   await openMission(page, 'building');
   await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'building');
   await expect(page.locator('[data-mission-panel="building"]')).toBeVisible();
@@ -149,4 +143,28 @@ test('operate the crane and excavator to build the outpost, then return to missi
   await page.getByRole('button', { name: 'All missions' }).click();
   await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'menu');
   await expect(canvas).not.toHaveAttribute('data-building-phase', /.+/);
+});
+
+test('resumes the building plan and active machine after reloading', async ({ page }) => {
+  await enterDirectory(page, '7-9');
+  await openMission(page, 'building');
+  const canvas = page.locator('#game-container canvas');
+  await page.getByRole('button', { name: /storm-shield kit/i }).click();
+  await page.getByRole('button', { name: /operate mobile crane/i }).click();
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(1400);
+  const savedX = Number(await canvas.getAttribute('data-building-crane-x'));
+  await page.keyboard.up('ArrowLeft');
+  expect(savedX).toBeLessThan(85);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('region', { name: 'Player 1 save slot' }).getByRole('button', { name: 'Resume' }).click();
+
+  await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'building');
+  await expect(canvas).toHaveAttribute('data-building-phase', 'building');
+  await expect(canvas).toHaveAttribute('data-building-machine', 'crane');
+  await expect.poll(async () => Number(await canvas.getAttribute('data-building-crane-x')))
+    .toBeLessThan(85);
+  await expect(page.locator('[data-mission-panel="building"]')).toBeVisible();
 });

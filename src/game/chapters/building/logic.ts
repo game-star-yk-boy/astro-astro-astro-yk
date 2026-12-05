@@ -29,6 +29,32 @@ export interface BuildingState {
   readonly message: string;
 }
 
+export function isBuildingState(value: unknown): value is BuildingState {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const state = value as Record<string, unknown>;
+  const inRange = (key: string, minimum: number, maximum: number): boolean =>
+    typeof state[key] === 'number' && Number.isFinite(state[key])
+    && (state[key] as number) >= minimum && (state[key] as number) <= maximum;
+  return ['manifest', 'building', 'complete'].includes(state.phase as string)
+    && (state.cargoKit === null || state.cargoKit === 'shield' || state.cargoKit === 'science')
+    && inRange('cargoMass', 0, CARGO_CAPACITY_TONNES)
+    && inRange('power', 0, 60)
+    && typeof state.habitatPlaced === 'boolean'
+    && typeof state.solarDeployed === 'boolean'
+    && inRange('regolith', 0, MAX_REGOLITH_SCOOPS)
+    && Number.isInteger(state.regolith)
+    && typeof state.shelterBuilt === 'boolean'
+    && typeof state.scienceBenchInstalled === 'boolean'
+    && (state.activeMachine === null || state.activeMachine === 'crane' || state.activeMachine === 'excavator')
+    && inRange('craneX', 0, 100)
+    && inRange('craneCable', 0, 80)
+    && (state.craneLoad === null || state.craneLoad === 'habitat' || state.craneLoad === 'solar')
+    && inRange('excavatorX', 0, 100)
+    && inRange('bucketDepth', 0, 85)
+    && typeof state.bucketLoaded === 'boolean'
+    && typeof state.message === 'string';
+}
+
 export const CARGO_CAPACITY_TONNES = 12;
 export const BASE_CARGO_MASS_TONNES = 10;
 export const MAX_REGOLITH_SCOOPS = 3;

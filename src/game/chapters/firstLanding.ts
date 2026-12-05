@@ -1,5 +1,6 @@
 import { ChapterScene } from './ChapterScene';
 import { chapters } from './catalog';
+import { checkpointActiveMission, loadActiveMissionCheckpoint, reportGameSaveError } from '../../gameSave';
 import {
   BUILD_SITE_POSITION,
   collectSupply,
@@ -15,9 +16,32 @@ import {
   type LandingState,
   type AstronautState,
   type SupplyKind,
+  isAstronautState,
+  isLandingState,
 } from './firstLanding/rules';
 
 type MissionPhase = 'intro' | 'descent' | 'landed' | 'crash' | 'eva' | 'evaFailed' | 'complete';
+
+type FirstLandingCheckpoint = Readonly<{
+  phase: MissionPhase;
+  landingState: LandingState;
+  astronautState: AstronautState;
+  astronautWalkPhase: number;
+  collectedCrates: readonly number[];
+}>;
+
+function isFirstLandingCheckpoint(value: unknown): value is FirstLandingCheckpoint {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const checkpoint = value as Record<string, unknown>;
+  const phases: MissionPhase[] = ['intro', 'descent', 'landed', 'crash', 'eva', 'evaFailed', 'complete'];
+  return phases.includes(checkpoint.phase as MissionPhase)
+    && isLandingState(checkpoint.landingState)
+    && isAstronautState(checkpoint.astronautState)
+    && typeof checkpoint.astronautWalkPhase === 'number'
+    && Number.isFinite(checkpoint.astronautWalkPhase)
+    && Array.isArray(checkpoint.collectedCrates)
+    && checkpoint.collectedCrates.every((index) => Number.isInteger(index) && index >= 0 && index < 5);
+}
 
 interface SupplyCrate {
   readonly x: number;
@@ -63,9 +87,24 @@ export class FirstLandingScene extends ChapterScene {
   private batteryLabel?: Phaser.GameObjects.Text;
   private batteryFill?: Phaser.GameObjects.Rectangle;
   private suppliesLabel?: Phaser.GameObjects.Text;
+  private lastCheckpointTime = 0;
 
   protected createMission(): void {
     this.resetMissionState();
+    const saved = loadActiveMissionCheckpoint('firstLanding');
+    let restored: FirstLandingCheckpoint | undefined;
+    if (saved !== undefined) {
+      if (isFirstLandingCheckpoint(saved)) {
+        restored = saved;
+        this.setPhase(saved.phase);
+        this.landingState = { ...saved.landingState };
+        this.astronautState = { ...saved.astronautState };
+        this.astronautWalkPhase = saved.astronautWalkPhase;
+      } else {
+        reportGameSaveError('The saved First Landing checkpoint is invalid. Start a new game in this player slot to reset it.');
+      }
+    }
+    this.lastCheckpointTime = 0;
     this.missionUi = this.add.container(0, 0);
     this.missionUi.setDepth(1000);
     this.drawLandingSite();
@@ -77,13 +116,18 @@ export class FirstLandingScene extends ChapterScene {
     this.events.once('shutdown', this.cleanup, this);
     this.watchedScenes = this.game.scene.getScenes(false).filter((scene) => scene !== this);
     this.watchedScenes.forEach((scene) => scene.events.on('start', this.stopWhenAnotherSceneStarts, this));
-    this.renderIntro();
+    this.restoreMission(restored?.collectedCrates ?? []);
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
   }
 
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
     const activeDeltaSeconds = Math.min(delta, 100) / 1000;
     if (this.phase === 'descent') this.updateLanding(activeDeltaSeconds);
     if (this.phase === 'eva') this.updateAstronaut(activeDeltaSeconds);
+    if (time - this.lastCheckpointTime >= 1000) {
+      this.lastCheckpointTime = time;
+      checkpointActiveMission('firstLanding', this.createCheckpoint());
+    }
   }
 
   private handleKeyDown(event: KeyboardEvent): void {
@@ -97,6 +141,7 @@ export class FirstLandingScene extends ChapterScene {
     else if (this.phase === 'crash') this.startDescent();
     else if (this.phase === 'evaFailed') this.startEVAMission();
     else if (this.phase === 'complete') this.restartMission();
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
   }
 
   private handleKeyUp(event: KeyboardEvent): void {
@@ -112,6 +157,7 @@ export class FirstLandingScene extends ChapterScene {
     else if (this.phase === 'crash') this.startDescent();
     else if (this.phase === 'evaFailed') this.startEVAMission();
     else if (this.phase === 'complete') this.restartMission();
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
   }
 
   private resetMissionState(): void {
@@ -252,7 +298,7 @@ export class FirstLandingScene extends ChapterScene {
     this.landerFlame.fillStyle(0xffbf5c, 0.9).fillTriangle(-6, 27, 6, 27, 0, 49);
     this.landerFlame.fillStyle(0xfff0a6, 0.95).fillTriangle(-3, 27, 3, 27, 0, 42);
     this.landerFlame.setVisible(false);
-    this.lander = this.add.container(LANDING_START.x, LANDING_START.y, [body, this.landerFlame, this.landerEngine]);
+    this.lander = this.add.container(this.landingState.x, this.landingState.y, [body, this.landerFlame, this.landerEngine]);
   }
 
   private startDescent(): void {
@@ -265,6 +311,7 @@ export class FirstLandingScene extends ChapterScene {
     }
     this.renderLandingHud();
     this.game.canvas.dataset.firstLandingStartAltitudeM = String(getAltitudeMeters(this.landingState));
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
   }
 
   private updateLanding(deltaSeconds: number): void {
@@ -307,6 +354,7 @@ export class FirstLandingScene extends ChapterScene {
       this.addPanelNote(`Fuel remaining: ${Math.round(this.landingState.fuel)}%. Adjust your steering and use short engine burns. Press Enter / Space to retry.`);
       this.addButton(512, 542, 'RETRY LANDING');
     }
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
   }
 
   private startEVAMission(): void {
@@ -319,6 +367,7 @@ export class FirstLandingScene extends ChapterScene {
     this.createAstronaut();
     this.createSupplyCrates();
     this.renderAstronautHud();
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
   }
 
   private createAstronaut(): void {
@@ -377,7 +426,7 @@ export class FirstLandingScene extends ChapterScene {
     ]);
   }
 
-  private createSupplyCrates(): void {
+  private createSupplyCrates(collectedCrates: readonly number[] = []): void {
     const locations: readonly { x: number; y: number; kind: SupplyKind }[] = [
       { x: 810, y: 310, kind: 'battery' },
       { x: 670, y: 366, kind: 'oxygen' },
@@ -385,14 +434,16 @@ export class FirstLandingScene extends ChapterScene {
       { x: 390, y: 368, kind: 'supplies' },
       { x: 255, y: 310, kind: 'oxygen' },
     ];
-    this.crates = locations.map(({ x, y, kind }) => {
+    this.crates = locations.map(({ x, y, kind }, index) => {
       const crate = this.add.container(x, y);
       const color = kind === 'oxygen' ? 0x58b8dc : kind === 'battery' ? 0xe7b34e : 0x95c77a;
       crate.add(this.add.circle(0, 0, 18, color, 0.13));
       crate.add(this.add.rectangle(0, 0, 24, 22, color, 1).setStrokeStyle(2, 0xe1edf2));
       crate.add(this.add.rectangle(0, 0, 4, 22, 0x314757, 1));
       crate.add(this.add.rectangle(0, 0, 24, 4, 0x314757, 1));
-      return { x, y, kind, object: crate, collected: false };
+      const collected = collectedCrates.includes(index);
+      if (collected) crate.destroy();
+      return { x, y, kind, object: crate, collected };
     });
   }
 
@@ -419,12 +470,15 @@ export class FirstLandingScene extends ChapterScene {
     this.game.canvas.dataset.firstLandingWalkPhase = String(walkingPose.legSwing);
     if (controls.left || controls.right) this.astronaut?.setScale(controls.left ? -1 : 1, 1);
 
+    let collectedCrate = false;
     for (const crate of this.crates) {
       if (crate.collected || Math.hypot(this.astronautState.x - crate.x, this.astronautState.y - crate.y) > 24) continue;
       crate.collected = true;
       crate.object.destroy();
       this.astronautState = collectSupply(this.astronautState, crate.kind);
+      collectedCrate = true;
     }
+    if (collectedCrate) checkpointActiveMission('firstLanding', this.createCheckpoint());
 
     this.setMeter(this.oxygenLabel, this.oxygenFill, this.astronautState.oxygen, 'SUIT OXYGEN', 230);
     this.setMeter(this.batteryLabel, this.batteryFill, this.astronautState.battery, 'SUIT BATTERY', 230);
@@ -450,6 +504,7 @@ export class FirstLandingScene extends ChapterScene {
       : 'Suit oxygen or battery ran out before the astronaut could finish the EVA.');
     this.addPanelNote(`Supplies: ${this.astronautState.supplies} / 5 • Suit oxygen: ${Math.round(this.astronautState.oxygen)}% • Suit battery: ${Math.round(this.astronautState.battery)}%`);
     this.addButton(512, 542, success ? 'REPLAY MISSION' : 'RETRY MOONWALK');
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
   }
 
   private restartMission(): void {
@@ -464,6 +519,48 @@ export class FirstLandingScene extends ChapterScene {
     this.crates.forEach((crate) => crate.object.destroy());
     this.crates = [];
     this.renderIntro();
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
+  }
+
+  private restoreMission(collectedCrates: readonly number[]): void {
+    if (this.phase === 'intro') {
+      this.renderIntro();
+      return;
+    }
+
+    if (this.phase === 'descent') {
+      this.lander?.setPosition(this.landingState.x, this.landingState.y);
+      this.lander?.setVisible(true);
+      this.renderLandingHud();
+      this.updateLanding(0);
+      return;
+    }
+
+    if (this.phase === 'landed' || this.phase === 'crash') {
+      this.finishLanding(this.phase === 'landed');
+      return;
+    }
+
+    this.createAstronaut();
+    this.createSupplyCrates(collectedCrates);
+    this.renderAstronautHud();
+    this.game.canvas.dataset.firstLandingOxygen = String(this.astronautState.oxygen);
+    this.game.canvas.dataset.firstLandingBattery = String(Math.round(this.astronautState.battery));
+    this.game.canvas.dataset.firstLandingSupplies = String(this.astronautState.supplies);
+    this.game.canvas.dataset.firstLandingWalkPhase = String(this.astronautWalkPhase);
+    if (this.phase === 'evaFailed' || this.phase === 'complete') {
+      this.renderEVAResult(this.phase === 'complete');
+    }
+  }
+
+  private createCheckpoint(): FirstLandingCheckpoint {
+    return {
+      phase: this.phase,
+      landingState: { ...this.landingState },
+      astronautState: { ...this.astronautState },
+      astronautWalkPhase: this.astronautWalkPhase,
+      collectedCrates: this.crates.flatMap((crate, index) => crate.collected ? [index] : []),
+    };
   }
 
   private renderLandingHud(): void {
@@ -603,6 +700,7 @@ export class FirstLandingScene extends ChapterScene {
     this.input.off('pointerdown', this.handlePointerDown, this);
     window.removeEventListener('blur', this.releaseControls);
     this.heldKeys.clear();
+    checkpointActiveMission('firstLanding', this.createCheckpoint());
     delete this.game.canvas.dataset.firstLandingPhase;
     delete this.game.canvas.dataset.firstLandingX;
     delete this.game.canvas.dataset.firstLandingAltitudeM;
