@@ -6,6 +6,7 @@ import { chapter5Facts, type Chapter5FactId } from '../../data/chapter5/facts';
 import { chapter5Data } from '../../data/chapter5/data-screen';
 import { GROUP_WORDS } from '../../facts/sources';
 import { chapter5SourceLinks } from './survival/sourceLinks';
+import { stormAlertFactIds } from './survival/challengeFacts';
 import { regions } from '../../data/chapter5/regions';
 import { initialChapter5State, chooseRegion, type Chapter5State } from '../../rules/chapter5/state';
 import { LABEL_WORDS } from '../../facts/types';
@@ -571,9 +572,7 @@ export class SurvivalScene extends ChapterScene {
         stormSourceNote.append('Storm timing and duration are randomized for training. Storm strengths use real NOAA records; this is not a forecast. ');
         appendSourceLinks(stormSourceNote, stormArchive.sourceKeys);
         panel.append(stormSourceNote);
-        panel.append(factElement('radiation.watershield'));
-        panel.append(factElement(sun === 'busy' ? 'radiation.doseBusySun' : 'radiation.doseQuietSun'));
-        panel.append(factElement('radiation.stormLimit'));
+        for (const id of stormAlertFactIds(sun)) panel.append(factElement(id));
         if (plan.region === 'mons-mouton') paragraph(getPlayerProfile().ageRange === '10-12' ? 'Mons Mouton has challenging ground, so in this training the walk back adds 20% of the storm dose instead of 10%.' : 'Mons Mouton has rough ground. The longer walk back adds more radiation.');
         const start = button('Start Storm alert', () => {
           const runPlan = pendingBranch?.attempt.plan ?? { ...plan, seed: Math.floor(Math.random() * 0x1_0000_0000) };
@@ -638,6 +637,7 @@ export class SurvivalScene extends ChapterScene {
               };
               actionCard(action.title, changes[action.id], () => { const before = state; const oxygen = Number(select.value); state = advanceStormAlert(state, oxygen, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0; record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} â†’ ${state.base.energy} kWh; air ${before.base.air} â†’ ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy); renderDay(); });
             }
+            for (const id of stormAlertFactIds(state.plan.sun)) panel.append(factElement(id));
           };
           renderDay();
         });

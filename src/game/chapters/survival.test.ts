@@ -5,6 +5,7 @@ import { chapter5Facts } from '../../data/chapter5/facts';
 import { chapter5Data } from '../../data/chapter5/data-screen';
 import { sources } from '../../facts/sources';
 import { chapter5SourceLinks } from './survival/sourceLinks';
+import { stormAlertFactIds } from './survival/challengeFacts';
 import { allFacts, lifeSupport, radiation } from '../../facts';
 import { food } from '../../facts/food';
 import type { Fact } from '../../facts/types';
@@ -561,6 +562,20 @@ describe('Chapter 5 fact adapter', () => {
     expect(Object.keys(chapter5Facts)).not.toContain('food.gramsPerWh');
     expect(Object.keys(chapter5Facts)).not.toContain('radiation.radiation.shelter');
     expect(Object.keys(chapter5Facts)).not.toContain('moonPlaces.mapertEarthView');
+  });
+});
+
+describe('Storm Alert facts', () => {
+  it.each(['busy', 'quiet'] as const)('uses three sourced, age-appropriate facts for the %s Sun plan', (sun) => {
+    const ids = stormAlertFactIds(sun);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain(sun === 'busy' ? 'radiation.doseBusySun' : 'radiation.doseQuietSun');
+    for (const id of ids) {
+      expect(factText(id, '7-9')).toBe(chapter5Facts[id].young);
+      expect(factText(id, '10-12')).toBe(chapter5Facts[id].older);
+      expect(chapter5SourceLinks(chapter5Facts[id].sources)).toHaveLength(chapter5Facts[id].sources.length);
+    }
   });
 });
 

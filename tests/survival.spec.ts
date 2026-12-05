@@ -102,6 +102,38 @@ test('source catalog resolves a source displayed in the equator briefing', async
 });
 
 for (const age of ['7-9', '10-12'] as const) {
+  test(`Storm Alert keeps its sourced facts visible during play for age ${age}`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));
+    await enterDirectory(page, age);
+    await openMission(page, 'survival');
+    await page.getByRole('button', { name: 'Near the south pole' }).click();
+    await page.getByRole('button', { name: 'Choose Haworth' }).click();
+    await page.getByRole('button', { name: 'Begin Storm alert' }).click();
+    await page.getByRole('button', { name: 'Quiet Sun' }).click();
+    await page.getByRole('button', { name: 'Start Storm alert' }).click();
+
+    const ids = ['radiation.watershield', 'radiation.doseQuietSun', 'radiation.stormLimit'] as const;
+    await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(ids.length);
+    for (const id of ids) {
+      const fact = chapter5Facts[id];
+      const item = page.locator(`#survival-site [data-fact-id="${id}"]`);
+      await expect(item).toBeVisible();
+      await expect(item.locator('p')).toHaveText(age === '7-9' ? fact.young : fact.older);
+      const links = item.locator('small a');
+      await expect(links).toHaveCount(fact.sources.length);
+      for (const [index, sourceKey] of fact.sources.entries()) {
+        const source = getSource(sourceKey);
+        if (!source) throw new Error(`Missing source: ${sourceKey}`);
+        await expect(links.nth(index)).toHaveAttribute('href', source.url);
+      }
+    }
+
+    await page.getByRole('button', { name: 'All missions' }).click();
+    await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'menu');
+  });
+}
+
+for (const age of ['7-9', '10-12'] as const) {
   test(`first training follows all five challenges and reaches the final debrief for ${age}`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors: string[] = [];
@@ -157,6 +189,12 @@ for (const age of ['7-9', '10-12'] as const) {
     await audit();
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(3);
     await page.getByRole('button', { name: 'Start Storm alert' }).click();
+    await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(3);
+    await expect(page.locator('[data-fact-id="radiation.watershield"]')).toBeVisible();
+    await expect(page.locator('[data-fact-id="radiation.doseQuietSun"]')).toBeVisible();
+    await expect(page.locator('[data-fact-id="radiation.stormLimit"]')).toBeVisible();
+    await expect(page.locator('#survival-site [data-fact-id] small a').first()).toHaveAttribute('href', /^https:\/\//);
+    await audit();
     const stormMoonwalk = page.getByRole('button', { name: /Moonwalk for science/ });
     await expect(stormMoonwalk.locator('.survival-action-gain')).toContainText('+2 science');
     await expect(stormMoonwalk).toContainText('âˆ’10 kWh');
