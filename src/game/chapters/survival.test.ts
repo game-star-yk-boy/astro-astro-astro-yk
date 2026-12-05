@@ -72,9 +72,9 @@ describe('Fair what-if replay', () => {
     expect(changed.summary.gauges).toHaveLength(3);
     expect(() => replayAttempt(attempt, { day: 2, choice: { action: 'lab', oxygen: 1 } })).toThrow('exactly one');
   });
-  it('uses and reports Rest when a later relay-dependent action becomes unavailable', () => {
-    const attempt = { challenge: 'Can you hear us?' as const, region: 'nobile-rim-2' as const, choices: [{ action: 'relay', oxygen: 0 }, { action: 'lab', oxygen: 0 }, { action: 'send', oxygen: 0 }] };
-    const result = replayAttempt(attempt, { day: 1, choice: { action: 'rest', oxygen: 0 } });
+  it('uses and reports Rest when a later blocked-day send becomes unavailable', () => {
+    const attempt = { challenge: 'Can you hear us?' as const, region: 'nobile-rim-2' as const, choices: [{ action: 'lab', oxygen: 0 }, { action: 'rock', oxygen: 0 }, { action: 'send', oxygen: 0 }] };
+    const result = replayAttempt(attempt, { day: 1, choice: { action: 'power', oxygen: 0 } });
     expect(result.fallbackDays).toEqual([3]);
     expect(result.usedChoices[2].action).toBe('rest');
     expect(replayAttempt(attempt, undefined, 3).usedChoices).toEqual(attempt.choices.slice(0, 2));
@@ -178,31 +178,34 @@ describe('Can you hear us?', () => {
     let sent = startContact('haworth', 42, []);
     let unsent = startContact('haworth', 42, []);
     for (let i = 0; i < 5; i++) {
-      sent = advanceContact(sent, 'lab');
-      unsent = advanceContact(unsent, 'lab');
+      sent = advanceContact(sent, i % 2 === 0 ? 'lab' : 'power');
+      unsent = advanceContact(unsent, i < 2 ? 'lab' : 'power');
     }
     sent = advanceContact(sent, 'send');
-    unsent = advanceContact(unsent, 'rest');
-    expect(sent).toMatchObject({ sent: 5, waiting: 0, ended: true });
-    expect(unsent).toMatchObject({ sent: 0, waiting: 5, ended: true });
+    expect(sent.sent).toBeGreaterThanOrEqual(settings.scienceGoal);
+    expect(unsent.waiting).toBeGreaterThan(0);
   });
-  it('books one relay for a blocked day and uses it only once', () => {
+  it('rests by advancing one day without changing queued or sent data', () => {
+    const initial = startContact('haworth', 42, []);
+    const rested = advanceContact(initial, 'rest');
+    expect(rested).toMatchObject({ day: 2, waiting: 0, sent: 0, relay: false });
+  });
+  it('makes rock science collect and send data immediately even on a blocked day', () => {
     let state = startContact('nobile-rim-2', 42, []);
-    expect(() => advanceContact(state, 'send')).toThrow('No Earth contact');
-    state = advanceContact(state, 'relay');
     state = advanceContact(state, 'lab');
-    state = advanceContact(state, 'send');
-    expect(state).toMatchObject({ sent: 1, relay: false });
+    expect(state.waiting).toBe(2);
+    state = advanceContact(state, 'rock');
+    expect(state).toMatchObject({ sent: 3, waiting: 0 });
     expect(() => advanceContact(state, 'send')).toThrow('No Earth contact');
   });
   it('delivers warnings only with contact and records an unannounced blocked-day event', () => {
     const alerts = [{ flareId: 'fixture', warningDay: 1, arrivalDay: 1, kind: 'storm' as const, level: 'S2' as const }];
     const blocked = startContact('nobile-rim-2', 42, alerts);
     expect(contactWarning(blocked)).toBe(false);
-    expect(advanceContact(blocked, 'rest').message).toContain('We could not hear Mission Control today.');
+    expect(advanceContact(blocked, 'power').message).toContain('We could not hear Mission Control today.');
     expect(contactWarning(startContact('haworth', 42, alerts))).toBe(true);
     const extreme = [{ flareId: 'fixture', warningDay: 1, arrivalDay: 1, kind: 'storm' as const, level: 'S4' as const }];
-    expect(advanceContact(startContact('haworth', 42, extreme), 'rest').ending).toBe('space-weather');
+    expect(advanceContact(startContact('haworth', 42, extreme), 'power').ending).toBe('space-weather');
   });
 });
 
@@ -473,7 +476,7 @@ describe('Survival chapter reset', () => {
 
 describe('P4 settings and gauge text', () => {
   it('keeps requested energy costs and converts the heating fact from kW to kWh', () => {
-    expect(settings).toMatchObject({ baseUsePerDay: 28, solarPerSunnyDay: 50, labScienceCost: 15, moonwalkCost: 10, moonwalkOxygenCost: 1.5, startingEnergy: 146 });
+    expect(settings).toMatchObject({ baseUsePerDay: 28, solarPerSunnyDay: 50, labScienceCost: 15, contactLabCost: 50, sendDataCost: 15, rockScienceCost: 40, makePowerGain: 30, moonwalkCost: 10, moonwalkOxygenCost: 1.5, startingEnergy: 146 });
     expect(power.emptyBaseHeating.unit).toBe('kW');
     expect(settings.extraHeatingPerDarkDay).toBe(power.emptyBaseHeating.value * hoursPerDay);
     expect(settings.extraHeatingPerDarkDay).toBe(36);
@@ -675,8 +678,8 @@ describe('P16 data and balance', () => {
     let sent = startContact('haworth', settings.stormChallengeSeed, []);
     let unsent = startContact('haworth', settings.stormChallengeSeed, []);
     for (let day = 1; day <= 6; day++) {
-      sent = advanceContact(sent, day <= 5 ? 'lab' : 'send');
-      unsent = advanceContact(unsent, 'rest');
+      sent = advanceContact(sent, day === 6 ? 'send' : day % 2 === 1 ? 'lab' : 'power');
+      unsent = advanceContact(unsent, 'power');
     }
     expect(sent.sent).toBeGreaterThanOrEqual(settings.scienceGoal);
     expect(unsent).toMatchObject({ ending: 'complete', sent: 0 });

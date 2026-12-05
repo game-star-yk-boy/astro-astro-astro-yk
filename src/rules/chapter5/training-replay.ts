@@ -29,8 +29,8 @@ function replay(attempt: TrainingAttempt, changed: number, alternate?: TrainingC
       }
     } catch {
       if (index === changed) return { days: -1, completed: false, safe: false, science: 0 };
-      const rest = { action: 'rest', oxygen: choice.oxygen };
-      const replacement = { ...attempt, choices: attempt.choices.map((item, i) => i === index ? rest : item) };
+      const fallbackAction = 'rest';
+      const replacement = { ...attempt, choices: attempt.choices.map((item, i) => i === index ? { action: fallbackAction, oxygen: item.oxygen } : item) };
       return replay(replacement, changed, alternate);
     }
     if ((attempt.challenge === 'Into the dark' && dark.ending) || (attempt.challenge === 'Storm alert' && storm?.ended) || (attempt.challenge === 'Can you hear us?' && contact.ended) || (attempt.challenge === 'Fresh food' && food.ending) || (attempt.challenge === 'Ice to air' && ice.ending)) break;
@@ -38,7 +38,7 @@ function replay(attempt: TrainingAttempt, changed: number, alternate?: TrainingC
   return outcome;
 }
 export function bestTrainingChange(attempts: readonly TrainingAttempt[]) {
-  const actions: Record<TrainingChallenge, readonly string[]> = { 'Into the dark': ['lab', 'moonwalk', 'rest'], 'Storm alert': ['lab', 'moonwalk', 'rest', 'build', 'shelter'], 'Can you hear us?': ['lab', 'send', 'relay', 'rest'], 'Fresh food': ['lamps', 'rest'], 'Ice to air': ['dig', 'split', 'lab', 'rest'] };
+  const actions: Record<TrainingChallenge, readonly string[]> = { 'Into the dark': ['lab', 'moonwalk', 'rest'], 'Storm alert': ['lab', 'moonwalk', 'rest', 'build', 'shelter'], 'Can you hear us?': ['lab', 'send', 'rock', 'power', 'rest'], 'Fresh food': ['lamps', 'rest'], 'Ice to air': ['dig', 'split', 'lab', 'rest'] };
   let best: { challenge: TrainingChallenge; day: number; choice: TrainingChoice; gain: number } | null = null;
   for (const attempt of attempts) {
     const baseline = replay(attempt, -1);

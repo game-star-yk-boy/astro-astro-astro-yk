@@ -14,7 +14,7 @@ export type WhatIfFactor = 'energy' | 'radiation' | 'supplies';
 export type FactorComparison = Readonly<{ attempt: TrainingAttempt; day: number; choice: TrainingChoice; gauge: string; before: number; after: number }>;
 export const challengeActions: Readonly<Record<TrainingChallenge, readonly string[]>> = {
   'Into the dark': ['lab', 'moonwalk', 'rest'], 'Storm alert': ['lab', 'moonwalk', 'rest', 'build', 'shelter'],
-  'Can you hear us?': ['lab', 'send', 'relay', 'rest'], 'Fresh food': ['lamps', 'rest'], 'Ice to air': ['dig', 'split', 'lab', 'rest'],
+  'Can you hear us?': ['lab', 'send', 'rock', 'power', 'rest'], 'Fresh food': ['lamps', 'rest'], 'Ice to air': ['dig', 'split', 'lab', 'rest'],
 };
 export function alternatives(attempt: TrainingAttempt, day: number): TrainingChoice[] {
   const original = attempt.choices[day - 1];

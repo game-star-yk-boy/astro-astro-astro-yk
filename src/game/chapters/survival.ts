@@ -719,21 +719,34 @@ export class SurvivalScene extends ChapterScene {
         const inView = contactDays(region).includes(state.day);
         challengeParagraph(`Day ${state.day} of ${canYouHearUs.lengthDays}: ${inView ? 'Earth in view' : 'Earth blocked'}.`);
         if (contactWarning(state)) { challengeParagraph('Mission Control: space weather alert.'); challengeParagraph(factText('communication.radioDelay', getPlayerProfile().ageRange)); }
-        if (state.relay) challengeParagraph('One relay transmission is booked for a blocked day.');
         const actions: { id: ContactAction; label: string; available: boolean }[] = [
           { id: 'lab', label: 'Lab science', available: true },
-          { id: 'send', label: 'Send data', available: inView || state.relay },
-          { id: 'relay', label: 'Book relay time', available: !state.relay },
+          { id: 'send', label: 'Send data', available: inView },
+          { id: 'rock', label: 'Rock science', available: true },
+          { id: 'power', label: 'Make power', available: true },
           { id: 'rest', label: 'Rest', available: true },
         ];
         for (const action of actions) {
           const deltas: Record<ContactAction, readonly string[]> = {
-            lab: [`+${settings.contactDataPerLab} data point`, `âˆ’${settings.labScienceCost} kWh`],
-            send: [`+${state.waiting} data points sent`, `âˆ’${settings.sendDataCost} kWh`],
-            relay: ['+1 relay transmission', `âˆ’${settings.relayBookingCost} kWh`],
-            rest: ['+0 data points'],
+            lab: [`+${settings.contactDataPerLab} data points`, `−${settings.contactLabCost} kWh`],
+            send: [`+${state.waiting} data points sent`, `−${settings.sendDataCost} kWh`],
+            rock: [`+${settings.rockScienceDataGain} data point`, `+${state.waiting + settings.rockScienceDataGain} data points sent`, `−${settings.rockScienceCost} kWh`],
+            power: [`+${settings.makePowerGain} kWh`],
+            rest: [],
           };
-          const item = actionCard(action.label, deltas[action.id], () => { const before = state; state = advanceContact(state, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'send' ? settings.sendDataCost : action.id === 'relay' ? settings.relayBookingCost : 0; record(action.id, 0, expense, action.label, `Energy ${before.energy} â†’ ${state.energy} kWh; data sent ${before.sent} â†’ ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy); render(); }, content);
+          const item = actionCard(action.label, deltas[action.id], () => {
+            const before = state;
+            state = advanceContact(state, action.id);
+            const expense = action.id === 'lab'
+              ? settings.contactLabCost
+              : action.id === 'send'
+                ? settings.sendDataCost
+                : action.id === 'rock'
+                  ? settings.rockScienceCost
+                  : 0;
+            record(action.id, 0, expense, action.label, `Energy ${before.energy} -> ${state.energy} kWh; data sent ${before.sent} -> ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy);
+            render();
+          }, content);
           item.disabled = !action.available;
         }
         content.append(factElement('communication.poleHillsBlock'), factElement('communication.relaySatellites'), factElement('communication.radioDelay'));

@@ -272,16 +272,27 @@ for (const age of ['7-9', '10-12'] as const) {
     await page.getByRole('button', { name: 'Next challenge' }).click();
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(3);
     const contactLab = page.getByRole('button', { name: /Lab science/ });
-    await expect(contactLab.locator('.survival-action-gain')).toContainText('+1 data point');
-    await expect(contactLab.locator('.survival-action-cost')).toContainText('âˆ’15 kWh');
-    const contactRelay = page.getByRole('button', { name: /Book relay time/ });
-    await expect(contactRelay.locator('.survival-action-gain')).toContainText('+1 relay transmission');
-    await expect(contactRelay.locator('.survival-action-cost')).toContainText('âˆ’8 kWh');
+    await expect(contactLab.locator('.survival-action-gain')).toContainText('+2 data points');
+    await expect(contactLab.locator('.survival-action-cost')).toContainText('−50 kWh');
+    const send = page.getByRole('button', { name: /Send data/ });
+    await expect(send.locator('.survival-action-cost')).toContainText('−15 kWh');
+    const rock = page.getByRole('button', { name: /Rock science/ });
+    await expect(rock.locator('.survival-action-gain').first()).toContainText('+1 data point');
+    await expect(rock.locator('.survival-action-gain').nth(1)).toContainText('data points sent');
+    await expect(rock.locator('.survival-action-cost')).toContainText('−40 kWh');
+    const power = page.getByRole('button', { name: /Make power/ });
+    await expect(power.locator('.survival-action-gain')).toContainText('+30 kWh');
+    const rest = page.getByRole('button', { name: /^Rest/ });
+    await expect(rest.locator('.survival-action-gain')).toHaveCount(0);
+    await expect(rest.locator('.survival-action-cost')).toHaveCount(0);
     const contactGainColor = await contactLab.locator('.survival-action-gain').evaluate(el => getComputedStyle(el).color);
     const contactCostColor = await contactLab.locator('.survival-action-cost').evaluate(el => getComputedStyle(el).color);
     expect(contactGainColor).toBe('rgb(134, 239, 172)');
     expect(contactCostColor).toBe('rgb(252, 165, 165)');
-    for (let day = 1; day <= 5; day++) { await page.getByRole('button', { name: /Lab science/ }).click(); await audit(); }
+    for (let day = 1; day <= 5; day++) {
+      await page.getByRole('button', { name: day % 2 === 1 ? /Lab science/ : /Make power/ }).click();
+      await audit();
+    }
     await page.getByRole('button', { name: /Send data/ }).click();
     await audit();
     await page.getByRole('button', { name: 'Next challenge' }).click();
@@ -404,14 +415,16 @@ test('Can you hear us sends science on a contact day', async ({ page }) => {
   await page.getByRole('button', { name: 'Choose Haworth' }).click();
   await page.getByRole('button', { name: 'Begin Can you hear us?' }).click();
   const lab = page.getByRole('button', { name: /Lab science/ });
-  await expect(lab).toContainText('+1 data point');
-  await expect(lab).toContainText('âˆ’15 kWh');
+  await expect(lab).toContainText('+2 data points');
+  await expect(lab).toContainText('−50 kWh');
   await expect(lab.locator('.survival-action-gain')).toHaveCSS('color', 'rgb(134, 239, 172)');
   await expect(lab.locator('.survival-action-cost')).toHaveCSS('color', 'rgb(252, 165, 165)');
   await expect(page.getByRole('list', { name: 'Earth contact timeline' })).toContainText('Day 6: Earth in view');
-  for (let day = 1; day <= 5; day++) await page.getByRole('button', { name: /Lab science/ }).click();
+  for (let day = 1; day <= 5; day++) {
+    await page.getByRole('button', { name: day % 2 === 1 ? /Lab science/ : /Make power/ }).click();
+  }
   await page.getByRole('button', { name: /Send data/ }).click();
-  await expect(page.getByText(/Data sent to Earth: 5/)).toBeVisible();
+  await expect(page.getByText(/Data sent to Earth: 6/)).toBeVisible();
   await expect(page.getByText(/Science goal reached/)).toBeVisible();
   await page.locator('#survival-back-button').click();
 });
@@ -425,9 +438,9 @@ test('shows Mission Failed but keeps the debrief when no science reaches Earth',
   await page.getByRole('button', { name: 'Begin Can you hear us?' }).click();
 
   for (let day = 0; day < 6; day++) {
-    const rest = page.getByRole('button', { name: /^Rest/ });
-    if (!await rest.count()) break;
-    await rest.click();
+    const power = page.getByRole('button', { name: /^Make power/ });
+    if (!await power.count()) break;
+    await power.click();
   }
 
   const failed = page.getByRole('heading', { name: 'MISSION FAILED' });

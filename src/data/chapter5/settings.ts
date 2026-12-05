@@ -36,9 +36,12 @@ export const settings = Object.freeze({
   contactDefault: [1, 2, 4, 6], // Game rule, made up for fun — example days
   contactMalpert: [1, 2, 3, 4, 6], // Game rule, made up for fun — not a NASA measurement
   contactNobile: [2, 6], // Game rule, made up for fun — one-third example
-  sendDataCost: 4, // Game rule, made up for fun — kWh
-  relayBookingCost: 8, // Game rule, made up for fun — kWh
-  contactDataPerLab: 1, // Game rule, made up for fun — point
+  sendDataCost: 15, // Game rule, made up for fun — kWh
+  contactLabCost: 50, // Communication challenge only — kWh
+  rockScienceCost: 40, // Game rule, made up for fun — kWh
+  rockScienceDataGain: 1, // Game rule, made up for fun — data point
+  contactDataPerLab: 2, // Game rule, made up for fun — data points
+  makePowerGain: 30, // Game rule, made up for fun — kWh
   contactStartingEnergy: 160, // Game rule, made up for fun — kWh for the communication challenge
   plantArea: 0.5, // Game rule, made up for fun — square metres
   lampHours: 12, // Game rule, made up for fun — hours per lamp day
