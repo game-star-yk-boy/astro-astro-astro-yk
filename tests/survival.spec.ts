@@ -123,6 +123,49 @@ test('source catalog resolves a source displayed in the equator briefing', async
   await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'menu');
 });
 
+test('Survival plays credited landing and radio sounds and lets players mute them', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete');
+    const target = window as Window & { survivalTestAudioEvents: string[] };
+    target.survivalTestAudioEvents = [];
+    HTMLMediaElement.prototype.play = function () {
+      target.survivalTestAudioEvents.push(this.src);
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {
+      target.survivalTestAudioEvents.push(`paused:${this.src}`);
+    };
+  });
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole' }).click();
+  await page.getByRole('button', { name: 'Choose Haworth' }).click();
+
+  const soundToggle = page.getByRole('button', { name: 'Sound effects: On' });
+  await expect(soundToggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('link', { name: 'NASA historical recordings' })).toHaveAttribute('href', 'https://www.nasa.gov/historical-sounds/');
+  await expect.poll(() => page.evaluate(() => (window as Window & { survivalTestAudioEvents: string[] }).survivalTestAudioEvents
+    .some(url => url.includes('eagle-has-landed')))).toBe(true);
+
+  await soundToggle.click();
+  await expect(page.getByRole('button', { name: 'Sound effects: Off' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('status')).toHaveText('Sound effects are muted.');
+  await expect.poll(() => page.evaluate(() => (window as Window & { survivalTestAudioEvents: string[] }).survivalTestAudioEvents
+    .some(url => url.startsWith('paused:')))).toBe(true);
+
+  await page.getByRole('button', { name: 'Skip landing animation' }).click();
+  await page.getByRole('button', { name: 'Begin Can you hear us?' }).click();
+  await expect(page.getByRole('heading', { name: 'Can you hear us?' })).toBeVisible();
+  let played = await page.evaluate(() => (window as Window & { survivalTestAudioEvents: string[] }).survivalTestAudioEvents);
+  expect(played.some(url => url.includes('radio-message-in-'))).toBe(false);
+  await page.getByRole('button', { name: 'Sound effects: Off' }).click();
+  await expect(page.getByRole('button', { name: 'Sound effects: On' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /Rock science/ }).click();
+  played = await page.evaluate(() => (window as Window & { survivalTestAudioEvents: string[] }).survivalTestAudioEvents);
+  expect(played.some(url => url.includes('radio-message-in-'))).toBe(true);
+  expect(played.some(url => url.includes('radio-message-in-2'))).toBe(true);
+});
+
 test('standardized Survival Back follows one previous screen at a time', async ({ page }) => {
   await enterDirectory(page, '10-12');
   await openMission(page, 'survival');
@@ -831,7 +874,7 @@ for (const age of ['7-9', '10-12'] as const) {
     }
     await expect(page.getByText("NASA is looking at the south pole instead. Let's go there!", { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Choose a south pole region' })).toHaveCount(0);
-    await expect(page.locator('#survival-site button')).toHaveCount(0);
+    await expect(page.locator('#survival-site button:not(.survival-sound-toggle)')).toHaveCount(0);
     await expect(page.locator('#survival-back-button')).toBeVisible();
     await page.locator('#survival-back-button').click();
     const south = page.getByRole('button', { name: 'Near the south pole', exact: true });

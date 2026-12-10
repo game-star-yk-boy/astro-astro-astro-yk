@@ -2,6 +2,9 @@
 #chapter-view:has(.survival-panel) .chapter-toolbar{justify-content:flex-start}
 #chapter-view:has(.survival-panel) #chapter-label{margin-left:auto}
 .survival-panel h1{font-size:clamp(28px,4vw,44px);margin:0 0 20px;max-width:850px}
+.survival-sound-control{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 0 14px}
+.survival-panel button.survival-sound-toggle{width:auto;margin:0;padding:10px 14px;font-size:15px}
+.survival-sound-control small{font-size:13px}
 .survival-panel .survival-mission-failed{width:fit-content;margin:22px 0 12px;padding:12px 20px;border-left:10px solid #ff5263;border-radius:6px;background:#3b1420;color:#ff8791;font-size:clamp(32px,5vw,56px);font-weight:900;letter-spacing:.04em;line-height:1.1;animation:survival-failure-alert 700ms ease-in-out 3}
 .survival-failure-animation{position:relative;isolation:isolate;width:min(100%,560px);height:190px;overflow:hidden;border:1px solid #56849a;border-radius:12px;background:radial-gradient(ellipse at 50% 100%,#263852 0%,#101b31 43%,#060b15 100%)}
 .survival-failure-animation::after{position:absolute;inset:0;z-index:0;content:"";pointer-events:none;background:linear-gradient(180deg,#07142655,transparent 58%,#070b13aa)}

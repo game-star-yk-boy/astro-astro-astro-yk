@@ -5,7 +5,7 @@ import { getPlayerProfile } from '../../playerProfile';
 import { equatorBriefing, factText } from '../../data/chapter5/site';
 import { chapter5Facts, type Chapter5FactId } from '../../data/chapter5/facts';
 import { chapter5Data } from '../../data/chapter5/data-screen';
-import { GROUP_WORDS } from '../../facts/sources';
+import { getSource, GROUP_WORDS } from '../../facts/sources';
 import { chapter5SourceLinks } from './survival/sourceLinks';
 import { stormAlertFactIds } from './survival/challengeFacts';
 import { regions, type RegionId } from '../../data/chapter5/regions';
@@ -37,6 +37,7 @@ import equatorImageUrl from '../../../assets/images/apollo11-moonwalker.jpg?url'
 import { regionImages } from './survival/regionImages';
 import { SurvivalNavigation } from './survival/navigation';
 import { survivalVignettes } from './survival/vignettes';
+import { SurvivalSoundEffects, type SurvivalSoundCue } from './survival/sounds';
 
 type SurvivalScreen = 'sites' | 'regions' | 'landing' | 'challenges' | 'storm' | 'challenge' | 'debrief';
 type SurvivalCheckpoint = Readonly<{
@@ -146,6 +147,11 @@ export class SurvivalScene extends ChapterScene {
     panel.setAttribute('aria-labelledby', 'survival-heading');
     host.append(panel);
     this.events.once('shutdown', () => panel.remove());
+    let soundStatus: HTMLElement | null = null;
+    const sounds = new SurvivalSoundEffects(message => {
+      if (soundStatus) soundStatus.textContent = message;
+    });
+    this.events.once('shutdown', () => sounds.dispose());
     let landingTimer: Phaser.Time.TimerEvent | null = null;
     const cancelLandingTimer = () => {
       landingTimer?.remove(false);
@@ -177,6 +183,38 @@ export class SurvivalScene extends ChapterScene {
       titleElement.tabIndex = -1;
       titleElement.textContent = title;
       panel.append(titleElement);
+      const soundControl = document.createElement('div');
+      soundControl.className = 'survival-sound-control';
+      const soundToggle = document.createElement('button');
+      soundToggle.type = 'button';
+      soundToggle.className = 'survival-sound-toggle';
+      const updateSoundToggle = () => {
+        soundToggle.textContent = `Sound effects: ${sounds.enabled ? 'On' : 'Off'}`;
+        soundToggle.setAttribute('aria-pressed', String(sounds.enabled));
+      };
+      updateSoundToggle();
+      const status = document.createElement('small');
+      status.setAttribute('role', 'status');
+      status.textContent = sounds.enabled ? 'Sound effects are on.' : 'Sound effects are muted.';
+      soundStatus = status;
+      soundToggle.addEventListener('click', () => {
+        sounds.setEnabled(!sounds.enabled);
+        updateSoundToggle();
+        status.textContent = sounds.enabled ? 'Sound effects are on.' : 'Sound effects are muted.';
+        if (sounds.enabled) sounds.play('choice');
+      });
+      soundControl.append(soundToggle);
+      const soundCredit = document.createElement('small');
+      const soundSource = getSource('MEDIA-NASA-SOUNDS');
+      if (!soundSource?.url) throw new Error('Missing NASA historical sound attribution.');
+      const soundCreditLink = document.createElement('a');
+      soundCreditLink.href = soundSource.url;
+      soundCreditLink.target = '_blank';
+      soundCreditLink.rel = 'noopener noreferrer';
+      soundCreditLink.textContent = 'NASA historical recordings';
+      soundCredit.append('Audio includes ', soundCreditLink, ' and gentle synthetic effects.');
+      soundControl.append(soundCredit, status);
+      panel.append(soundControl);
       titleElement.focus();
     };
     const paragraph = (text: string) => {
@@ -185,6 +223,7 @@ export class SurvivalScene extends ChapterScene {
       panel.append(element);
     };
     const missionFailedBanner = (host: HTMLElement = panel) => {
+      sounds.play('safe-return');
       const title = document.createElement('h2');
       title.className = 'survival-mission-failed';
       title.setAttribute('aria-live', 'polite');
@@ -223,10 +262,10 @@ export class SurvivalScene extends ChapterScene {
       parent.append(element);
       return element;
     };
-    const actionCard = (title: string, changes: readonly string[], action: () => void, parent: HTMLElement = panel) => {
+    const actionCard = (title: string, changes: readonly string[], action: () => void, parent: HTMLElement = panel, cue: SurvivalSoundCue = 'choice') => {
       const card = document.createElement('section');
       card.className = 'survival-action-card';
-      const control = button(title, action, card);
+      const control = button(title, () => { sounds.play(cue); action(); }, card);
       control.classList.add('survival-action-button');
       for (const change of changes) {
         const delta = document.createElement('span');
@@ -456,6 +495,7 @@ export class SurvivalScene extends ChapterScene {
       saveAttempt();
       progress = finishChallenge(progress, challenge);
       if (progress.finished) {
+        sounds.play('success');
         replayMode = true;
         activeChallenge = null;
         activeScreen = 'debrief';
@@ -599,6 +639,7 @@ export class SurvivalScene extends ChapterScene {
           if (result.ending) {
             const failed = isMissionFailure(result.ending === 'complete', challengeState.science);
             if (failed) missionFailedBanner(content);
+            else sounds.play('success');
             addText('h2', result.ending === 'air'
               ? 'Mission ended early: the crew flew home before the air ran out.'
               : result.ending === 'energy'
@@ -740,6 +781,7 @@ export class SurvivalScene extends ChapterScene {
         const sunTitle = document.createElement('h2'); sunTitle.textContent = 'Choose the Sun'; sunGroup.append(sunTitle);
         for (const choice of ['busy', 'quiet'] as const) {
           const item = button(choice === 'busy' ? 'Busy Sun' : 'Quiet Sun', () => {
+            sounds.play('choice');
             sun = choice;
             stormSun = choice;
             saveCheckpoint();
@@ -754,6 +796,7 @@ export class SurvivalScene extends ChapterScene {
         const cargoTitle = document.createElement('h2'); cargoTitle.textContent = 'Choose your cargo'; cargoGroup.append(cargoTitle);
         for (const choice of ['shelter', 'science'] as const) {
           const item = button(choice === 'shelter' ? 'Shelter supplies' : 'Extra science kit', () => {
+            sounds.play('choice');
             cargo = choice;
             stormCargo = choice;
             saveCheckpoint();
@@ -809,6 +852,7 @@ export class SurvivalScene extends ChapterScene {
             if (state.ended) {
               const failed = isMissionFailure(state.ending === 'Challenge complete!', state.science);
               if (failed) missionFailedBanner();
+              else sounds.play('success');
               challengeParagraph(state.ending === 'Challenge complete!' && state.science === 0
                 ? 'The crew returned safely, but earned no science points.'
                 : state.ending ?? '');
@@ -905,6 +949,7 @@ export class SurvivalScene extends ChapterScene {
         if (state.ended) {
           const failed = isMissionFailure(state.ending === 'complete', state.sent);
           if (failed) missionFailedBanner();
+          else sounds.play('success');
           challengeParagraph(state.ending === 'complete' && state.sent === 0
             ? 'The crew returned safely, but no science data reached Earth.'
             : state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
@@ -943,7 +988,7 @@ export class SurvivalScene extends ChapterScene {
                   : 0;
             record(action.id, 0, expense, action.label, `Energy ${before.energy} -> ${state.energy} kWh; data sent ${before.sent} -> ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy);
             render();
-          }, content);
+          }, content, action.id === 'send' || action.id === 'rock' ? 'send' : 'choice');
           item.disabled = !action.available;
         }
         content.append(factElement('communication.poleHillsBlock'), factElement('communication.relaySatellites'), factElement('communication.radioDelay'));
@@ -980,6 +1025,7 @@ export class SurvivalScene extends ChapterScene {
         if (state.ending) {
           const failed = isMissionFailure(state.ending === 'complete', state.science);
           if (failed) missionFailedBanner();
+          else sounds.play('success');
           challengeParagraph(state.ending === 'complete' && state.science === 0
             ? 'The crew finished the challenge but earned no science points.'
             : state.ending === 'complete' ? 'Challenge complete!' : state.ending === 'food' ? 'Mission ended early: the crew flew home safely before the food ran out.' : `Mission ended early: the crew flew home safely because ${state.ending} ran low.`);
@@ -1041,6 +1087,7 @@ export class SurvivalScene extends ChapterScene {
         if (state.ending) {
           const failed = isMissionFailure(state.ending === 'complete', state.science);
           if (failed) missionFailedBanner();
+          else sounds.play('success');
           challengeParagraph(state.ending === 'complete' && state.science === 0
             ? 'The crew finished the challenge but earned no science points.'
             : state.ending === 'complete' ? 'Challenge complete!' : 'Mission ended early: the crew flew home safely.');
@@ -1076,6 +1123,7 @@ export class SurvivalScene extends ChapterScene {
     const launch = (name: TrainingChallenge, replace = false, resume = false) => {
       activeChallenge = name;
       if (!resume) {
+        sounds.play(name);
         activeScreen = name === 'Storm alert' ? 'storm' : 'challenge';
         activeStage = name === 'Storm alert' ? 'planning' : 'challenge';
       }
@@ -1214,6 +1262,7 @@ export class SurvivalScene extends ChapterScene {
         select.setAttribute('aria-pressed', String(this.state.chosenRegion === region.id));
         select.addEventListener('click', () => {
           this.state = chooseRegion(this.state, region.id);
+          sounds.play('landing');
           navigation.visit(() => showLanding(region.id));
         });
         card.append(select);
