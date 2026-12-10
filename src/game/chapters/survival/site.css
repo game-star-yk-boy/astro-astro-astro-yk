@@ -18,6 +18,40 @@
 @keyframes survival-failure-liftoff{0%,12%{transform:translate(-50%,0)}100%{transform:translate(-50%,-240px)}}
 @keyframes survival-failure-exhaust{from{opacity:.55;transform:scaleY(.75)}to{opacity:1;transform:scaleY(1.12)}}
 @media(prefers-reduced-motion:reduce){.survival-panel .survival-mission-failed,.survival-failure-return-craft,.survival-failure-flame{animation:none}.survival-failure-return-craft{transform:translate(-50%,-90px)}}
+.survival-challenge-vignette{position:relative;isolation:isolate;width:min(100%,860px);height:92px;margin:10px 0 16px;overflow:hidden;border:1px solid #34516a;border-radius:12px;background:linear-gradient(180deg,#0d2340,#172d42 72%,#283745);pointer-events:none}
+.survival-challenge-vignette::before{position:absolute;inset:0;content:"";background-image:radial-gradient(2px 2px at 12% 25%,#fff 60%,transparent),radial-gradient(1px 1px at 32% 48%,#c9e8ff 60%,transparent),radial-gradient(2px 2px at 78% 20%,#fff 60%,transparent),radial-gradient(1px 1px at 92% 43%,#c9e8ff 60%,transparent)}
+.survival-challenge-vignette::after{position:absolute;right:-5%;bottom:-34px;left:-5%;height:50px;border-radius:50% 50% 0 0;background:linear-gradient(180deg,#344454,#192738);content:""}
+.survival-vignette-object{position:absolute;z-index:1;display:block}
+.survival-vignette-dark .survival-vignette-object{top:12px;left:18%;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#fffce2,#d7dbe0 65%,#8d9eae);box-shadow:0 0 22px #dcecff88;animation:survival-moon-drift 4s ease-in-out infinite alternate}
+.survival-vignette-orbital-glint{position:absolute;top:17px;left:22%;width:60px;height:28px;border-top:1px solid #c8efff88;border-radius:50%;transform:rotate(-18deg)}
+.survival-vignette-star{position:absolute;top:20px;right:18%;width:7px;height:7px;border-radius:50%;background:#c9f5ff;box-shadow:0 0 10px #a4efff;animation:survival-star-twinkle 1.8s ease-in-out infinite alternate}
+.survival-vignette-storm .survival-vignette-object{top:24px;left:49%;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 36% 35%,#fff6b8,#ffc459 60%,#ff7b32);box-shadow:0 0 30px #ff9a4388;animation:survival-sun-pulse 2.4s ease-in-out infinite alternate}
+.survival-vignette-flare{position:absolute;top:6px;left:54%;width:120px;height:50px;background:linear-gradient(120deg,transparent 35%,#ffbd5988 44%,#fff2b0 50%,#ff784588 56%,transparent 68%);clip-path:polygon(0 70%,45% 45%,100% 0,70% 48%,100% 80%,46% 62%);transform-origin:left center;animation:survival-flare-sway 3s ease-in-out infinite alternate}
+.survival-vignette-spark{position:absolute;top:19px;right:20%;width:5px;height:5px;border-radius:50%;background:#fff2b0;box-shadow:0 0 12px 4px #ffb74d88;animation:survival-star-twinkle 1.4s ease-in-out infinite alternate}
+.survival-vignette-contact .survival-vignette-object{bottom:22px;left:calc(50% - 15px);width:30px;height:30px;border:4px solid #9deafa;border-right-color:transparent;border-radius:50%;transform:rotate(-35deg);animation:survival-radio-bob 2.6s ease-in-out infinite alternate}
+.survival-vignette-contact .survival-vignette-object::after{position:absolute;right:-2px;bottom:-16px;width:4px;height:20px;background:#9deafa;content:"";transform:rotate(35deg)}
+.survival-vignette-signal,.survival-vignette-signal-wide{position:absolute;top:17px;left:calc(50% + 6px);width:28px;height:52px;border-right:2px solid #9deafa;border-radius:50%;animation:survival-signal-ping 1.8s ease-out infinite}
+.survival-vignette-signal-wide{width:50px;animation-delay:.6s}
+.survival-vignette-fresh-food .survival-vignette-object{bottom:16px;left:calc(50% - 23px);width:46px;height:25px;border:2px solid #b2d8e6;border-radius:4px 4px 12px 12px;background:linear-gradient(90deg,#6f9c88,#b1d6a0 50%,#6f9c88);animation:survival-pot-bob 2.8s ease-in-out infinite}
+.survival-vignette-stem{position:absolute;bottom:39px;left:50%;width:4px;height:30px;border-radius:4px;background:#92d58a;transform-origin:bottom;animation:survival-stem-grow 2.2s ease-out both}
+.survival-vignette-leaf-left,.survival-vignette-leaf-right{position:absolute;bottom:53px;left:calc(50% - 15px);width:18px;height:10px;border-radius:100% 0 100% 0;background:#a5e59b;transform:rotate(-25deg);transform-origin:right center;animation:survival-leaf-sway 2.2s ease-in-out infinite alternate}
+.survival-vignette-leaf-right{left:calc(50% - 1px);border-radius:0 100% 0 100%;transform:rotate(25deg);transform-origin:left center;animation-delay:.3s}
+.survival-vignette-ice-to-air .survival-vignette-object{bottom:17px;left:calc(50% - 23px);width:46px;height:46px;background:linear-gradient(135deg,#e1fbff,#73d4f1 54%,#4a91c4);clip-path:polygon(50% 0,88% 26%,100% 70%,69% 100%,24% 91%,0 54%,18% 16%);filter:drop-shadow(0 0 12px #7ce8ff88);animation:survival-ice-shimmer 2.5s ease-in-out infinite alternate}
+.survival-vignette-bubble-one,.survival-vignette-bubble-two,.survival-vignette-bubble-three{position:absolute;bottom:17px;left:calc(50% - 34px);width:7px;height:7px;border:1px solid #d5faff;border-radius:50%;background:#a6f2ff88;animation:survival-bubble-rise 2.4s ease-in infinite}
+.survival-vignette-bubble-two{left:calc(50% + 28px);width:5px;height:5px;animation-delay:.8s}
+.survival-vignette-bubble-three{left:calc(50% + 38px);width:4px;height:4px;animation-delay:1.5s}
+@keyframes survival-moon-drift{to{transform:translateY(-5px)}}
+@keyframes survival-star-twinkle{to{opacity:.35;transform:scale(.7)}}
+@keyframes survival-sun-pulse{to{transform:scale(1.08);box-shadow:0 0 38px #ff9a43bb}}
+@keyframes survival-flare-sway{to{transform:rotate(8deg) translateX(8px);opacity:.65}}
+@keyframes survival-radio-bob{to{transform:rotate(-28deg) translateY(-3px)}}
+@keyframes survival-signal-ping{0%{opacity:0;transform:scaleX(.65)}45%{opacity:.8}100%{opacity:0;transform:scaleX(1.1)}}
+@keyframes survival-pot-bob{50%{transform:translateY(-2px)}}
+@keyframes survival-stem-grow{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+@keyframes survival-leaf-sway{to{transform:rotate(-18deg)}}
+@keyframes survival-ice-shimmer{to{filter:drop-shadow(0 0 18px #7ce8ffdd);transform:translateY(-3px)}}
+@keyframes survival-bubble-rise{to{opacity:0;transform:translateY(-52px)}}
+@media(prefers-reduced-motion:reduce){.survival-challenge-vignette *{animation:none!important}}
 .survival-panel p{max-width:850px;font-size:18px;line-height:1.6}
 .survival-panel button{display:block;width:min(100%,500px);margin:16px 0;padding:20px;text-align:left;border:2px solid #56849a;border-radius:12px;background:#102840;color:#eef7ff;font-size:20px;cursor:pointer}
 .survival-panel button:hover{background:#1d4c5d}

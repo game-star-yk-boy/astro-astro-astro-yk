@@ -238,6 +238,12 @@ for (const age of ['7-9', '10-12'] as const) {
         for (const text of long) if (text.split(/(?<!\d)[.!?](?!\d)/).filter(part => part.trim()).length > 2) longText.add(text);
       } else await expect(page.locator('[data-age-tip]')).toHaveCount(0);
     };
+    const expectChallengeScene = async (id: string, label: string, animation: string) => {
+      const scene = page.locator(`[data-survival-vignette="${id}"]`);
+      await expect(scene).toHaveCount(1);
+      await expect(scene).toHaveAttribute('aria-label', label);
+      await expect(scene.locator('.survival-vignette-object')).toHaveCSS('animation-name', animation);
+    };
     await enterDirectory(page, age);
     await openMission(page, 'survival');
     if (age === '7-9') {
@@ -252,6 +258,7 @@ for (const age of ['7-9', '10-12'] as const) {
     await page.getByRole('button', { name: 'Choose Haworth' }).click();
     await expect(page.getByRole('button', { name: 'Begin Storm alert' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Begin Into the dark' }).click();
+    await expectChallengeScene('dark', 'Into the dark animated scene', 'survival-moon-drift');
     await audit();
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(5);
     const darkMoonwalk = page.getByRole('button', { name: /Moonwalk for science/ });
@@ -270,10 +277,12 @@ for (const age of ['7-9', '10-12'] as const) {
     }
     await page.getByRole('button', { name: 'Next challenge' }).click();
     await expect(page.getByRole('heading', { name: 'Plan Storm alert' })).toBeVisible();
+    await expectChallengeScene('storm', 'Storm alert animated scene', 'survival-sun-pulse');
     await page.getByRole('button', { name: 'Quiet Sun' }).click();
     await audit();
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(3);
     await page.getByRole('button', { name: 'Start Storm alert' }).click();
+    await expectChallengeScene('storm', 'Storm alert animated scene', 'survival-sun-pulse');
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(3);
     await expect(page.locator('[data-fact-id="radiation.watershield"]')).toBeVisible();
     await expect(page.locator('[data-fact-id="radiation.doseQuietSun"]')).toBeVisible();
@@ -294,6 +303,7 @@ for (const age of ['7-9', '10-12'] as const) {
       await audit();
     }
     await page.getByRole('button', { name: 'Next challenge' }).click();
+    await expectChallengeScene('contact', 'Can you hear us? animated scene', 'survival-radio-bob');
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(3);
     const contactLab = page.getByRole('button', { name: /Lab science/ });
     await expect(contactLab.locator('.survival-action-gain')).toContainText('+2 data points');
@@ -320,6 +330,7 @@ for (const age of ['7-9', '10-12'] as const) {
     await page.getByRole('button', { name: /Send data/ }).click();
     await audit();
     await page.getByRole('button', { name: 'Next challenge' }).click();
+    await expectChallengeScene('fresh-food', 'Fresh food animated scene', 'survival-pot-bob');
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(7);
     const lamps = page.getByRole('button', { name: /Run the grow lamps/ });
     await expect(lamps.locator('.survival-action-gain').first()).toContainText('+31.2 g fresh food');
@@ -329,6 +340,7 @@ for (const age of ['7-9', '10-12'] as const) {
     expect(freshGainColor).toBe('rgb(134, 239, 172)');
     for (let day = 1; day <= 6; day++) { await page.getByRole('button', { name: day <= 3 ? /^Run the grow lamps/ : /^Rest/ }).click(); await audit(); }
     await page.getByRole('button', { name: 'Next challenge' }).click();
+    await expectChallengeScene('ice-to-air', 'Ice to air animated scene', 'survival-ice-shimmer');
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(5);
     const dig = page.getByRole('button', { name: /^Dig ice/ });
     await expect(dig.locator('.survival-action-gain')).toContainText('+9.9 kg ice');

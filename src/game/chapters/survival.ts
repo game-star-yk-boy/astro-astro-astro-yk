@@ -36,6 +36,7 @@ import './survival/site.css';
 import equatorImageUrl from '../../../assets/images/apollo11-moonwalker.jpg?url';
 import { regionImages } from './survival/regionImages';
 import { SurvivalNavigation } from './survival/navigation';
+import { survivalVignettes } from './survival/vignettes';
 
 type SurvivalScreen = 'sites' | 'regions' | 'landing' | 'challenges' | 'storm' | 'challenge' | 'debrief';
 type SurvivalCheckpoint = Readonly<{
@@ -248,6 +249,24 @@ export class SurvivalScene extends ChapterScene {
       appendSourceLinks(sources, chapter5Facts[id].sources);
       item.append(label, text, sources);
       return item;
+    };
+    const challengeAnimation = (challenge: TrainingChallenge) => {
+      const sceneDetails = survivalVignettes[challenge];
+      const scene = document.createElement('figure');
+      scene.className = `survival-challenge-vignette survival-vignette-${sceneDetails.id}`;
+      scene.dataset.survivalVignette = sceneDetails.id;
+      scene.setAttribute('role', 'img');
+      scene.setAttribute('aria-label', `${challenge} animated scene`);
+      const object = document.createElement('span');
+      object.className = 'survival-vignette-object';
+      object.dataset.animation = sceneDetails.animation;
+      scene.append(object);
+      for (const detail of sceneDetails.details) {
+        const element = document.createElement('span');
+        element.className = `survival-vignette-${detail}`;
+        scene.append(element);
+      }
+      return scene;
     };
     let progress: TrainingProgress = restored?.progress ?? initialTrainingProgress();
     let entries: TrainingEntry[] = [...(restored?.entries ?? [])];
@@ -535,6 +554,7 @@ export class SurvivalScene extends ChapterScene {
       const previousLog = chapterLog;
       const render = (showResult = false) => {
         heading(intoTheDark.title);
+        panel.append(challengeAnimation('Into the dark'));
         progressStrip('Into the dark');
         const layout = document.createElement('div');
         layout.className = 'survival-challenge-layout';
@@ -709,6 +729,7 @@ export class SurvivalScene extends ChapterScene {
       saveCheckpoint();
       const renderPlanning = () => {
         heading('Plan Storm alert');
+        panel.append(challengeAnimation('Storm alert'));
         progressStrip('Storm alert');
         paragraph('A what-if: NASA picks dates for other reasons.');
         const choices = document.createElement('div');
@@ -764,6 +785,7 @@ export class SurvivalScene extends ChapterScene {
           let state = resumed ? resumed as ReturnType<typeof startStormAlert> : startStormAlert(runPlan);
           const renderDay = () => {
             heading('Storm alert');
+            panel.append(challengeAnimation('Storm alert'));
             progressStrip('Storm alert'); appendTrainingLog();
             const host = document.createElement('div');
             renderSidebar(host, stormAlert.gauges, {
@@ -847,6 +869,7 @@ export class SurvivalScene extends ChapterScene {
       let state = resumed ? resumed as ReturnType<typeof startContact> : startContact(region, settings.stormChallengeSeed);
       const render = () => {
         heading(canYouHearUs.title);
+        panel.append(challengeAnimation('Can you hear us?'));
         progressStrip('Can you hear us?'); appendTrainingLog();
         const sidebar = document.createElement('div');
         renderSidebar(sidebar, canYouHearUs.gauges, {
@@ -934,6 +957,7 @@ export class SurvivalScene extends ChapterScene {
       let state = resumed ? resumed as ReturnType<typeof startFreshFood> : startFreshFood();
       const render = () => {
         heading(freshFood.title);
+        panel.append(challengeAnimation('Fresh food'));
         progressStrip('Fresh food'); appendTrainingLog();
         const sidebar = document.createElement('div');
         renderSidebar(sidebar, freshFood.gauges, {
@@ -985,6 +1009,7 @@ export class SurvivalScene extends ChapterScene {
       let state = resumed ? resumed as ReturnType<typeof startIceToAir> : startIceToAir(region, settings.stormChallengeSeed);
       const render = () => {
         heading(iceToAir.title);
+        panel.append(challengeAnimation('Ice to air'));
         progressStrip('Ice to air'); appendTrainingLog();
         const timeline = document.createElement('ol');
         timeline.className = 'survival-light-timeline';

@@ -7,6 +7,7 @@ import { sources } from '../../facts/sources';
 import { chapter5SourceLinks } from './survival/sourceLinks';
 import { stormAlertFactIds } from './survival/challengeFacts';
 import { SurvivalNavigation } from './survival/navigation';
+import { survivalVignettes } from './survival/vignettes';
 import { survivalLayoutMode, SURVIVAL_STACKED_LAYOUT_MAX_WIDTH } from './survival/layout';
 import { allFacts, lifeSupport, radiation } from '../../facts';
 import { food } from '../../facts/food';
@@ -122,6 +123,15 @@ describe('Training progress', () => {
     expect(result?.challenge).toBe('Into the dark');
     expect(result?.day).toBe(1);
     expect(result?.choice.oxygen).toBe(1);
+  });
+});
+
+describe('Survival challenge visuals', () => {
+  it('assigns every challenge its own animated scene without changing challenge order', () => {
+    expect(Object.keys(survivalVignettes)).toEqual(trainingOrder);
+    expect(new Set(Object.values(survivalVignettes).map(scene => scene.id)).size).toBe(trainingOrder.length);
+    expect(new Set(Object.values(survivalVignettes).map(scene => scene.animation)).size).toBe(trainingOrder.length);
+    expect(Object.values(survivalVignettes).every(scene => scene.details.length > 0)).toBe(true);
   });
 });
 
