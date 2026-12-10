@@ -37,9 +37,10 @@ import { alternatives, bestFactorComparison, replayAttempt } from '../../rules/c
 import { isMissionFailure } from '../../rules/chapter5/mission-result';
 
 describe('Mission result', () => {
-  it('marks unfinished missions and zero-science completions as failed', () => {
+  it('marks early returns and zero-science completions for the failure sequence', () => {
     expect(isMissionFailure(false, 3)).toBe(true);
     expect(isMissionFailure(true, 0)).toBe(true);
+    expect(isMissionFailure(false, 0)).toBe(true);
     expect(isMissionFailure(true, 1)).toBe(false);
   });
 });

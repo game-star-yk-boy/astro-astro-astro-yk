@@ -188,7 +188,19 @@ export class SurvivalScene extends ChapterScene {
       title.className = 'survival-mission-failed';
       title.setAttribute('aria-live', 'polite');
       title.textContent = 'MISSION FAILED';
-      host.append(title);
+      const animation = document.createElement('div');
+      animation.className = 'survival-failure-animation';
+      animation.setAttribute('role', 'img');
+      animation.setAttribute('aria-label', 'The crew is safely lifting off to return home.');
+      for (const part of ['stars', 'lunar-ground', 'return-craft', 'window', 'flame']) {
+        const element = document.createElement('span');
+        element.className = `survival-failure-${part}`;
+        animation.append(element);
+      }
+      const caption = document.createElement('p');
+      caption.className = 'survival-failure-caption';
+      caption.textContent = 'The crew is returning safely.';
+      host.append(title, animation, caption);
     };
     const appendSourceLinks = (container: HTMLElement, keys: readonly string[]) => {
       container.append('Sources: ');

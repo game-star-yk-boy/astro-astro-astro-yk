@@ -502,6 +502,10 @@ test('shows Mission Failed but keeps the debrief when no science reaches Earth',
   const failed = page.getByRole('heading', { name: 'MISSION FAILED' });
   await expect(failed).toBeVisible();
   await expect(failed).toHaveCSS('color', 'rgb(255, 135, 145)');
+  const returnAnimation = page.getByRole('img', { name: 'The crew is safely lifting off to return home.' });
+  await expect(returnAnimation).toBeVisible();
+  await expect(returnAnimation.locator('.survival-failure-return-craft')).toHaveCSS('animation-name', 'survival-failure-liftoff');
+  await expect(page.getByText('The crew is returning safely.')).toBeVisible();
   await expect(page.getByText(/Data sent to Earth: 0/)).toBeVisible();
   await expect(page.locator('#survival-back-button')).toBeVisible();
 });
