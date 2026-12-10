@@ -113,6 +113,16 @@
 .survival-panel .survival-planning-group button[aria-pressed=true]{border-color:#9efaf0;background:#1d4c5d;box-shadow:inset 0 0 0 2px #9efaf0,0 0 0 3px #9efaf033}
 .survival-panel .survival-planning-group button[aria-pressed=true]::before{content:"\2713 ";color:#9efaf0;font-weight:bold}
 @media(max-width:700px){.survival-planning-options{grid-template-columns:1fr}}
+.survival-storm-archive-card{display:flex;align-items:center;gap:18px;width:min(100%,850px);box-sizing:border-box;margin:18px 0;padding:16px;border:1px solid #56849a;border-radius:14px;background:linear-gradient(110deg,#102840,#182641 65%,#332b32)}
+.survival-storm-archive-card h2{margin:0 0 8px;color:#ffe0a3;font-size:22px}
+.survival-storm-archive-card p{margin:6px 0;font-size:16px}
+.survival-storm-archive-pulse{position:relative;flex:0 0 76px;width:76px;height:76px;border:2px solid #ffbd59;border-radius:50%;background:radial-gradient(circle,#fff5c5 0 8%,#ffb74d 10% 27%,#f47736 30% 42%,#682c35 46% 100%);box-shadow:0 0 24px #ff9a4388;animation:survival-storm-core 1.2s ease-in-out infinite alternate}
+.survival-storm-archive-pulse::before,.survival-storm-archive-pulse::after{position:absolute;inset:-8px;border:2px solid #ffd08a;border-radius:50%;content:"";animation:survival-storm-pulse 2.4s ease-out infinite}
+.survival-storm-archive-pulse::after{animation-delay:1.2s}
+@keyframes survival-storm-core{to{transform:scale(1.08);box-shadow:0 0 36px #ff9a43cc}}
+@keyframes survival-storm-pulse{0%{opacity:.8;transform:scale(.62)}100%{opacity:0;transform:scale(1.55)}}
+@media(max-width:500px){.survival-storm-archive-card{align-items:flex-start;gap:12px;padding:12px}.survival-storm-archive-pulse{flex-basis:54px;width:54px;height:54px}}
+@media(prefers-reduced-motion:reduce){.survival-storm-archive-pulse,.survival-storm-archive-pulse::before,.survival-storm-archive-pulse::after{animation:none}}
 .survival-landing-scene{position:relative;isolation:isolate;width:min(100%,900px);height:clamp(320px,58vh,540px);margin:24px 0 12px;overflow:hidden;border:1px solid #56849a;border-radius:14px;background:#060b12}
 .survival-landing-scene>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.62) contrast(1.12)}
 .survival-landing-scene::after{position:absolute;inset:0;z-index:0;content:"";pointer-events:none;background:linear-gradient(180deg,#07142688 0%,transparent 45%,#06090e66 100%)}

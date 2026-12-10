@@ -9,6 +9,7 @@ import { stormAlertFactIds } from './survival/challengeFacts';
 import { SurvivalNavigation } from './survival/navigation';
 import { survivalVignettes } from './survival/vignettes';
 import { survivalSoundAssets, survivalTonePatterns } from './survival/sounds';
+import { stormArchiveHighlight } from './survival/stormBriefing';
 import { survivalLayoutMode, SURVIVAL_STACKED_LAYOUT_MAX_WIDTH } from './survival/layout';
 import { allFacts, lifeSupport, radiation } from '../../facts';
 import { food } from '../../facts/food';
@@ -361,6 +362,15 @@ describe('Storm alert planning and rules', () => {
 });
 
 describe('Archived solar events and storm rules', () => {
+  it('formats the strongest archived event as flux, not astronaut dose, for both age groups', () => {
+    const younger = stormArchiveHighlight('7-9');
+    const older = stormArchiveHighlight('10-12');
+
+    expect(younger).toMatchObject({ date: 'March 23, 1991', level: 'S4', peakFlux: '43,500 pfu' });
+    expect(younger.explanation).toContain('not an astronaut\'s dose');
+    expect(older.explanation).toContain('Peak particle flux');
+    expect(older.explanation).toContain('not an astronaut\'s dose');
+  });
   it('validates the downloaded archive and preserves unmatched SEP levels', () => {
     expect(stormArchiveSchema.safeParse(stormArchive).success).toBe(true);
     const busy = stormArchive.months.find(month => month.month === '2024-05')!;

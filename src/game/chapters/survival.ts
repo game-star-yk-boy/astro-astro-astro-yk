@@ -38,6 +38,7 @@ import { regionImages } from './survival/regionImages';
 import { SurvivalNavigation } from './survival/navigation';
 import { survivalVignettes } from './survival/vignettes';
 import { SurvivalSoundEffects, type SurvivalSoundCue } from './survival/sounds';
+import { stormArchiveHighlight } from './survival/stormBriefing';
 
 type SurvivalScreen = 'sites' | 'regions' | 'landing' | 'challenges' | 'storm' | 'challenge' | 'debrief';
 type SurvivalCheckpoint = Readonly<{
@@ -399,14 +400,14 @@ export class SurvivalScene extends ChapterScene {
       panel.append(nav);
     };
     const appendTrainingLog = () => {
-      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'survival-log-button'; toggle.textContent = 'ðŸ’¡ Log'; toggle.setAttribute('aria-expanded', 'false');
+      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'survival-log-button'; toggle.textContent = '💡 Log'; toggle.setAttribute('aria-expanded', 'false');
       const view = document.createElement('section'); view.className = 'survival-log'; view.setAttribute('aria-label', 'Decision log'); view.hidden = true;
       const title = document.createElement('h2'); title.textContent = 'Decision log'; view.append(title);
       const list = document.createElement('ol');
       for (const entry of entries.slice(logStartIndex).reverse()) {
         const line = document.createElement('li');
         const links = (entry.links ?? []).map(day => ` â†³ Day ${day}: low energy`).join('');
-        line.textContent = getPlayerProfile().ageRange === '10-12' ? `${entry.challenge} Â· Day ${entry.day}: ${entry.description} Â· +${entry.science} science â†³ ${entry.energyUsed} kWh because ${entry.energyUsed ? 'the activity or oxygen production uses energy' : 'this choice uses no extra energy'}. ${entry.changes}${links}` : `Day ${entry.day} ðŸ§ª ${entry.description} â†³ âš¡. Choices can use energy.${links}`;
+        line.textContent = getPlayerProfile().ageRange === '10-12' ? `${entry.challenge} · Day ${entry.day}: ${entry.description} · +${entry.science} science ↳ ${entry.energyUsed} kWh because ${entry.energyUsed ? 'the activity or oxygen production uses energy' : 'this choice uses no extra energy'}. ${entry.changes}${links}` : `Day ${entry.day} 🧪 ${entry.description} ↳ ⚡. Choices can use energy.${links}`;
         list.append(line);
       }
       view.append(list); toggle.addEventListener('click', () => { view.hidden = !view.hidden; toggle.setAttribute('aria-expanded', String(!view.hidden)); });
@@ -546,7 +547,7 @@ export class SurvivalScene extends ChapterScene {
           if (getPlayerProfile().ageRange === '10-12') science.textContent = `Science: ${replay.summary.science}`;
           else {
             const goal = attempt.challenge === 'Fresh food' || attempt.challenge === 'Ice to air' ? settings.experimentScience : settings.scienceGoal;
-            science.textContent = 'ðŸ“ˆ Science: '; const bar = document.createElement('progress'); bar.max = goal; bar.value = Math.min(goal, replay.summary.science); bar.setAttribute('aria-label', 'Science goal'); bar.setAttribute('aria-valuetext', replay.summary.science >= goal ? 'Goal reached' : 'Keep exploring'); science.append(bar);
+            science.textContent = '📈 Science: '; const bar = document.createElement('progress'); bar.max = goal; bar.value = Math.min(goal, replay.summary.science); bar.setAttribute('aria-label', 'Science goal'); bar.setAttribute('aria-valuetext', replay.summary.science >= goal ? 'Goal reached' : 'Keep exploring'); science.append(bar);
           }
           column.append(science); columns.append(column);
         }
@@ -573,7 +574,7 @@ export class SurvivalScene extends ChapterScene {
         const detail = document.createElement('section'); detail.setAttribute('aria-label', 'Day details');
         const records = entries.filter(entry => entry.challenge === attempt.challenge).slice(-attempt.choices.length);
         for (const [index, entry] of records.entries()) {
-          const card = document.createElement('button'); card.type = 'button'; card.textContent = `Day ${entry.day} Â· ${entry.changes}`;
+          const card = document.createElement('button'); card.type = 'button'; card.textContent = `Day ${entry.day} · ${entry.changes}`;
           card.addEventListener('click', () => {
             detail.replaceChildren();
             for (const [q, a] of [['What did I do?', entry.description], ['What did it cost?', `${entry.energyUsed} kWh for this choice.`], ['What happened later?', records[index + 1] ? `Day ${records[index + 1].day}: ${records[index + 1].changes}` : 'There was no later recorded day in this challenge.'], ['What could I try?', turning?.day === entry.day ? `Try ${turning.choice.action}.` : 'Try another choice and compare the result.']]) {
@@ -670,7 +671,7 @@ export class SurvivalScene extends ChapterScene {
               for (const entry of challengeState.log) {
                 const card = document.createElement('button');
                 card.type = 'button';
-                card.textContent = `Day ${entry.day} Â· ${entry.changes.map(change => `${change.gauge}: ${Number((change.after - change.before).toFixed(1))}`).join(' Â· ')}`;
+                card.textContent = `Day ${entry.day} · ${entry.changes.map(change => `${change.gauge}: ${Number((change.after - change.before).toFixed(1))}`).join(' · ')}`;
                 card.addEventListener('click', () => {
                   detail.replaceChildren();
                   const answers = [
@@ -724,7 +725,7 @@ export class SurvivalScene extends ChapterScene {
           addText('h2', `Day ${day} of ${intoTheDark.lengthDays}`);
           addText('p', `Today: ${isDark(day) ? 'dark, no solar energy' : 'sunny, solar panels can add energy'}. Tomorrow: ${day === intoTheDark.lengthDays ? 'challenge ends' : isDark(day + 1) ? 'dark' : 'sunny'}.`);
           if (getPlayerProfile().ageRange !== '10-12') {
-            const tip = document.createElement('p'); tip.dataset.ageTip = 'true'; tip.textContent = `ðŸ’¡ tip: ${intoTheDark.tips[(day - 1) % intoTheDark.tips.length]}`; content.append(tip);
+            const tip = document.createElement('p'); tip.dataset.ageTip = 'true'; tip.textContent = `💡 tip: ${intoTheDark.tips[(day - 1) % intoTheDark.tips.length]}`; content.append(tip);
           }
           const oxygenLabel = document.createElement('label');
           oxygenLabel.textContent = 'Make oxygen today (kg)';
@@ -733,7 +734,7 @@ export class SurvivalScene extends ChapterScene {
           for (const amount of intoTheDark.oxygenChoices) {
             const option = document.createElement('option');
             option.value = String(amount);
-            option.textContent = `${amount} kg â€” ${amount * chapter5Facts['lifeSupport.oxygenEnergyModel'].value} kWh`;
+            option.textContent = `${amount} kg — ${amount * chapter5Facts['lifeSupport.oxygenEnergyModel'].value} kWh`;
             oxygen.append(option);
           }
           oxygenLabel.append(oxygen);
@@ -814,6 +815,23 @@ export class SurvivalScene extends ChapterScene {
         stormSourceNote.append('Storm timing and duration are randomized for training. Storm strengths use real NOAA records; this is not a forecast. ');
         appendSourceLinks(stormSourceNote, stormArchive.sourceKeys);
         panel.append(stormSourceNote);
+        const highlight = stormArchiveHighlight(getPlayerProfile().ageRange);
+        const archiveCard = document.createElement('section');
+        archiveCard.className = 'survival-storm-archive-card';
+        archiveCard.setAttribute('aria-label', 'Historical storm archive highlight');
+        const pulse = document.createElement('span');
+        pulse.className = 'survival-storm-archive-pulse';
+        pulse.setAttribute('aria-hidden', 'true');
+        const archiveDetails = document.createElement('div');
+        const archiveTitle = document.createElement('h2');
+        archiveTitle.textContent = 'Storm archive highlight';
+        const archiveRecord = document.createElement('p');
+        archiveRecord.textContent = `${highlight.date} · ${highlight.level} · ${highlight.peakFlux} peak particle flux`;
+        const archiveExplanation = document.createElement('p');
+        archiveExplanation.textContent = highlight.explanation;
+        archiveDetails.append(archiveTitle, archiveRecord, archiveExplanation);
+        archiveCard.append(pulse, archiveDetails);
+        panel.append(archiveCard);
         for (const id of stormAlertFactIds(sun)) panel.append(factElement(id));
         if (plan.region === 'mons-mouton') paragraph(getPlayerProfile().ageRange === '10-12' ? 'Mons Mouton has challenging ground, so in this training the walk back adds 20% of the storm dose instead of 10%.' : 'Mons Mouton has rough ground. The longer walk back adds more radiation.');
         const start = button('Start Storm alert', () => {
@@ -847,7 +865,7 @@ export class SurvivalScene extends ChapterScene {
               element.textContent = text;
               content.append(element);
             };
-            challengeParagraph(`Storm gauge: ${state.stormDose} mSv cumulative (game estimate) Â· Single-storm line: ${stormAlert.stormLimit} mSv Â· Total this mission: ${state.totalDose} mSv.`);
+            challengeParagraph(`Storm gauge: ${state.stormDose} mSv cumulative (game estimate) · Single-storm line: ${stormAlert.stormLimit} mSv · Total this mission: ${state.totalDose} mSv.`);
             if (state.lastMessage) challengeParagraph(state.lastMessage);
             if (state.ended) {
               const failed = isMissionFailure(state.ending === 'Challenge complete!', state.science);
@@ -863,7 +881,7 @@ export class SurvivalScene extends ChapterScene {
             }
             const day = state.base.day;
             challengeParagraph(`Day ${day} of ${stormAlert.lengthDays}. Shelter ${state.built ? 'built' : 'not built'}.`);
-            challengeParagraph('Building a shelter stacks water bags around the bunks and costs the dayâ€™s science. Taking shelter also costs the dayâ€™s science.');
+            challengeParagraph('Building a shelter stacks water bags around the bunks and costs the day’s science. Taking shelter also costs the day’s science.');
             const warnings = state.alerts.filter(alert => alert.arrivalDay === day);
             const forecastEvents = new Map(state.alerts.filter(alert => alert.warningDay === day).map(alert => [alert.flareId, alert]));
             for (const forecast of forecastEvents.values()) {
@@ -1035,7 +1053,7 @@ export class SurvivalScene extends ChapterScene {
           return;
         }
         challengeParagraph(`Day ${state.day} of ${freshFood.lengthDays}. Cargo was expected on day ${settings.foodExpectedDeliveryDay} and will be one day late.`);
-        challengeParagraph(`Grow lamps: ${settings.plantArea} mÂ² Ã— ${chapter5Facts['food.plantPower'].value} kW/mÂ² Ã— ${settings.lampHours} hours = ${freshFood.lampEnergy} kWh. The low estimate is ${chapter5Facts['food.gramsPerKwh'].range[0]} g per kWh.`);
+        challengeParagraph(`Grow lamps: ${settings.plantArea} m² × ${chapter5Facts['food.plantPower'].value} kW/m² × ${settings.lampHours} hours = ${freshFood.lampEnergy} kWh. The low estimate is ${chapter5Facts['food.gramsPerKwh'].range[0]} g per kWh.`);
         const choices: { id: FoodAction; title: string }[] = [{ id: 'lamps', title: 'Run the grow lamps' }, { id: 'rest', title: 'Rest' }];
         const freshYield = Number((freshFood.lampEnergy * chapter5Facts['food.gramsPerKwh'].range![0]).toFixed(settings.displayDecimals));
         const netPlantWater = Number((freshFood.plantWater * (1 - settings.plantWaterRecovery)).toFixed(settings.displayDecimals));
@@ -1145,7 +1163,7 @@ export class SurvivalScene extends ChapterScene {
       const next = nextChallenge(progress);
       for (const name of trainingOrder) {
         if (replayMode || name === next) button(`Begin ${name}`, () => launch(name));
-        else paragraph(`${name} Â· ${progress.completed.includes(name) ? 'Complete' : 'Coming next'}`);
+        else paragraph(`${name} · ${progress.completed.includes(name) ? 'Complete' : 'Coming next'}`);
       }
 
     };
@@ -1293,7 +1311,7 @@ export class SurvivalScene extends ChapterScene {
         const text = document.createElement('p');
         text.textContent = fact.text;
         const sources = document.createElement('small');
-        sources.textContent = `${fact.label} Â· `;
+        sources.textContent = `${fact.label} · `;
         appendSourceLinks(sources, fact.sources);
         item.append(text, sources);
         facts.append(item);

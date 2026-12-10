@@ -634,6 +634,27 @@ test('Storm alert applies the unshielded full hit and keeps dose after the storm
   await page.locator('#survival-back-button').click();
 });
 
+test('Storm Alert briefing animates a sourced historical highlight and continues into the challenge', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole' }).click();
+  await page.getByRole('button', { name: 'Choose Haworth' }).click();
+  await page.getByRole('button', { name: 'Begin Storm alert' }).click();
+
+  const highlight = page.getByRole('region', { name: 'Historical storm archive highlight' });
+  await expect(highlight.getByRole('heading', { name: 'Storm archive highlight' })).toBeVisible();
+  await expect(highlight).toContainText('March 23, 1991 · S4 · 43,500 pfu peak particle flux');
+  await expect(highlight).toContainText('not an astronaut\'s dose');
+  await expect(highlight.locator('.survival-storm-archive-pulse')).toHaveCSS('animation-name', 'survival-storm-core');
+  await expect(page.getByRole('link', { name: 'Solar Proton Events affecting the Earth environment, 1976–present' })).toHaveAttribute('href', 'https://umbra.nascom.nasa.gov/SEP/');
+  await expect(page.getByRole('button', { name: 'Busy Sun' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Shelter supplies' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start Storm alert' }).click();
+  await expect(page.getByText('Day 1 of 6. Shelter built.')).toBeVisible();
+});
+
 test('Storm Alert shelter halves the recorded hit and keeps the cumulative dose', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete'));
   await enterDirectory(page, '10-12');
@@ -740,7 +761,7 @@ for (const age of ['7-9', '10-12'] as const) {
     await page.locator('[data-action="lab"]').click();
     const sidebar = page.getByRole('complementary', { name: 'Challenge resources' });
     const before = await sidebar.innerText();
-    const button = page.getByRole('button', { name: 'ðŸ’¡ Log' });
+    const button = page.getByRole('button', { name: '💡 Log' });
     await button.click();
     const log = page.getByRole('region', { name: 'Decision log' });
     await expect(log).toContainText('Day 1');
