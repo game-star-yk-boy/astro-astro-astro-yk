@@ -35,7 +35,7 @@ function isAssetCue(cue: SurvivalSoundCue): cue is keyof typeof survivalSoundAss
 export class SurvivalSoundEffects {
   private active = true;
   private audioContext: AudioContext | null = null;
-  private readonly audioPlayers = new Set<HTMLAudioElement>();
+  private readonly audioPlayers = new Map<HTMLAudioElement, (notifyCompletion: boolean) => void>();
   private readonly oscillators = new Set<OscillatorNode>();
 
   constructor(private readonly onError: (message: string) => void) {}
@@ -47,45 +47,67 @@ export class SurvivalSoundEffects {
   setEnabled(enabled: boolean): void {
     this.active = enabled;
     if (enabled) return;
-    for (const player of this.audioPlayers) {
-      player.pause();
-      player.currentTime = 0;
-    }
-    this.audioPlayers.clear();
+    this.stopAudioPlayers(true);
     for (const oscillator of this.oscillators) oscillator.stop();
     this.oscillators.clear();
   }
 
-  play(cue: SurvivalSoundCue): void {
-    if (!this.active) return;
+  play(cue: SurvivalSoundCue, onComplete?: () => void): void {
+    if (!this.active) {
+      onComplete?.();
+      return;
+    }
     if (isAssetCue(cue)) {
-      this.playAsset(survivalSoundAssets[cue]);
+      this.playAsset(survivalSoundAssets[cue], onComplete);
       return;
     }
     this.playTone(survivalTonePatterns[cue]);
   }
 
+  stop(): void {
+    this.stopAudioPlayers(false);
+    for (const oscillator of this.oscillators) oscillator.stop();
+    this.oscillators.clear();
+  }
+
   dispose(): void {
-    this.setEnabled(false);
+    this.active = false;
+    this.stop();
     const context = this.audioContext;
     this.audioContext = null;
     if (context) void context.close().catch(() => this.onError('Sound effects could not be stopped cleanly.'));
   }
 
-  private playAsset(url: string): void {
+  private playAsset(url: string, onComplete?: () => void): void {
     const player = new Audio(url);
     player.preload = 'auto';
     player.volume = 0.18;
-    this.audioPlayers.add(player);
-    player.addEventListener('ended', () => this.audioPlayers.delete(player), { once: true });
-    player.addEventListener('error', () => {
+    let completed = false;
+    const finish = (notifyCompletion: boolean) => {
+      if (completed) return;
+      completed = true;
       this.audioPlayers.delete(player);
+      if (notifyCompletion) onComplete?.();
+    };
+    this.audioPlayers.set(player, finish);
+    player.addEventListener('ended', () => finish(true), { once: true });
+    player.addEventListener('error', () => {
+      finish(true);
       this.onError('A Survival sound effect could not be loaded.');
     }, { once: true });
     void player.play().catch(() => {
-      this.audioPlayers.delete(player);
+      finish(true);
       this.onError('Sound effects could not play. Check your browser audio settings.');
     });
+  }
+
+  private stopAudioPlayers(notifyCompletion: boolean): void {
+    for (const [player, finish] of this.audioPlayers) {
+      player.pause();
+      player.currentTime = 0;
+      finish(notifyCompletion);
+    }
+    this.audioPlayers.clear();
   }
 
   private playTone(frequencies: readonly number[]): void {

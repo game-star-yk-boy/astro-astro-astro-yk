@@ -123,14 +123,20 @@ test('source catalog resolves a source displayed in the equator briefing', async
   await expect(page.locator('#app')).toHaveAttribute('data-active-scene', 'menu');
 });
 
-test('Survival plays credited landing and radio sounds and lets players mute them', async ({ page }) => {
+test('Survival plays landing audio and short radio tones and lets players mute them', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete');
-    const target = window as Window & { survivalTestAudioEvents: string[]; survivalTestToneEvents: number[] };
+    const target = window as Window & {
+      survivalTestAudioEvents: string[];
+      survivalTestToneEvents: number[];
+      survivalTestLandingAudio: HTMLMediaElement | null;
+    };
     target.survivalTestAudioEvents = [];
     target.survivalTestToneEvents = [];
+    target.survivalTestLandingAudio = null;
     HTMLMediaElement.prototype.play = function () {
       target.survivalTestAudioEvents.push(this.src);
+      if (this.src.includes('eagle-has-landed')) target.survivalTestLandingAudio = this;
       return Promise.resolve();
     };
     HTMLMediaElement.prototype.pause = function () {
@@ -159,6 +165,7 @@ test('Survival plays credited landing and radio sounds and lets players mute the
   await expect(page.getByRole('status')).toHaveText('Sound effects are muted.');
   await expect.poll(() => page.evaluate(() => (window as Window & { survivalTestAudioEvents: string[] }).survivalTestAudioEvents
     .some(url => url.startsWith('paused:')))).toBe(true);
+  await expect(page.getByRole('button', { name: 'Skip landing animation' })).toBeEnabled();
 
   await page.getByRole('button', { name: 'Skip landing animation' }).click();
   await page.getByRole('button', { name: 'Begin Can you hear us?' }).click();
@@ -173,6 +180,32 @@ test('Survival plays credited landing and radio sounds and lets players mute the
   expect(played.some(url => url.includes('radio-message-in-'))).toBe(false);
   const tonesAfterSend = await page.evaluate(() => (window as Window & { survivalTestToneEvents: number[] }).survivalTestToneEvents.length);
   expect(tonesAfterSend - tonesBeforeSend).toBe(3);
+});
+
+test('landing cannot be skipped until the NASA audio ends', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete');
+    const target = window as Window & { survivalTestLandingAudio: HTMLMediaElement | null };
+    target.survivalTestLandingAudio = null;
+    HTMLMediaElement.prototype.play = function () {
+      target.survivalTestLandingAudio = this;
+      return Promise.resolve();
+    };
+  });
+  await enterDirectory(page, '10-12');
+  await openMission(page, 'survival');
+  await page.getByRole('button', { name: 'Near the south pole' }).click();
+  await page.getByRole('button', { name: 'Choose Haworth' }).click();
+
+  await expect(page.getByRole('button', { name: 'Wait for landing audio' })).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => Boolean(
+    (window as Window & { survivalTestLandingAudio: HTMLMediaElement | null }).survivalTestLandingAudio,
+  ))).toBe(true);
+  await page.evaluate(() => {
+    const audio = (window as Window & { survivalTestLandingAudio: HTMLMediaElement | null }).survivalTestLandingAudio;
+    audio?.dispatchEvent(new Event('ended'));
+  });
+  await expect(page.getByRole('button', { name: 'Skip landing animation' })).toBeEnabled();
 });
 
 test('standardized Survival Back follows one previous screen at a time', async ({ page }) => {
@@ -315,8 +348,8 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(5);
     const darkMoonwalk = page.getByRole('button', { name: /Moonwalk for science/ });
     await expect(darkMoonwalk.locator('.survival-action-gain')).toContainText('+2 science');
-    await expect(darkMoonwalk).toContainText('âˆ’10 kWh');
-    await expect(darkMoonwalk).toContainText('âˆ’1.5 kg oxygen');
+    await expect(darkMoonwalk).toContainText('−10 kWh');
+    await expect(darkMoonwalk).toContainText('−1.5 kg oxygen');
     expect(await darkMoonwalk.locator('.survival-action-gain').first().evaluate(el => getComputedStyle(el).color)).toBe('rgb(134, 239, 172)');
     expect(await darkMoonwalk.locator('.survival-action-cost').first().evaluate(el => getComputedStyle(el).color)).toBe('rgb(252, 165, 165)');
     await expect(page.locator('[data-age-tip]')).toHaveCount(age === '7-9' ? 1 : 0);
@@ -343,8 +376,8 @@ for (const age of ['7-9', '10-12'] as const) {
     await audit();
     const stormMoonwalk = page.getByRole('button', { name: /Moonwalk for science/ });
     await expect(stormMoonwalk.locator('.survival-action-gain')).toContainText('+2 science');
-    await expect(stormMoonwalk).toContainText('âˆ’10 kWh');
-    await expect(stormMoonwalk).toContainText('âˆ’1.5 kg oxygen');
+    await expect(stormMoonwalk).toContainText('−10 kWh');
+    await expect(stormMoonwalk).toContainText('−1.5 kg oxygen');
     await page.locator('.survival-log-button').click();
     await expect(page.getByRole('region', { name: 'Decision log' }).locator('li')).toHaveCount(0);
     await page.locator('.survival-log-button').click();
@@ -386,7 +419,7 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(7);
     const lamps = page.getByRole('button', { name: /Run the grow lamps/ });
     await expect(lamps.locator('.survival-action-gain').first()).toContainText('+31.2 g fresh food');
-    await expect(lamps.locator('.survival-action-cost').first()).toContainText('âˆ’15.6 kWh');
+    await expect(lamps.locator('.survival-action-cost').first()).toContainText('−15.6 kWh');
     await expect(lamps.locator('.survival-action-gain').nth(1)).toContainText('+0 science');
     const freshGainColor = await lamps.locator('.survival-action-gain').first().evaluate(el => getComputedStyle(el).color);
     expect(freshGainColor).toBe('rgb(134, 239, 172)');
@@ -396,7 +429,7 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(page.locator('#survival-site [data-fact-id]')).toHaveCount(5);
     const dig = page.getByRole('button', { name: /^Dig ice/ });
     await expect(dig.locator('.survival-action-gain')).toContainText('+9.9 kg ice');
-    await expect(dig.locator('.survival-action-cost').first()).toContainText('âˆ’10 kWh');
+    await expect(dig.locator('.survival-action-cost').first()).toContainText('−10 kWh');
     for (const action of ['Dig ice', 'Melt and split', 'Rest', 'Rest', 'Melt and split', 'Rest']) { await page.getByRole('button', { name: new RegExp(`^${action}`) }).click(); await audit(); }
     await page.getByRole('button', { name: 'Next challenge' }).click();
     await expect(page.getByRole('heading', { name: 'Training debrief' })).toBeVisible();
@@ -462,7 +495,7 @@ test('Ice to air digs and splits oxygen through a six-day challenge', async ({ p
   const split = page.getByRole('button', { name: /Melt and split/ });
   await expect(split).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Dig ice/ })).toContainText('+9.9 kg ice');
-  await expect(page.getByRole('button', { name: /Dig ice/ })).toContainText('âˆ’10 kWh');
+  await expect(page.getByRole('button', { name: /Dig ice/ })).toContainText('−10 kWh');
   await expect(page.getByRole('button', { name: /^Dig ice/ }).locator('.survival-action-gain')).toHaveCSS('color', 'rgb(134, 239, 172)');
   await expect(page.getByRole('button', { name: /^Dig ice/ }).locator('.survival-action-cost').first()).toHaveCSS('color', 'rgb(252, 165, 165)');
   await expect(page.getByRole('button', { name: /Lab science/ })).toContainText('+1 science');
@@ -474,7 +507,7 @@ test('Ice to air digs and splits oxygen through a six-day challenge', async ({ p
     if (action === 'Dig ice') {
       await expect(split).toHaveCount(1);
       await expect(split).toContainText('+3 kg oxygen');
-      await expect(split).toContainText('âˆ’47 kWh');
+      await expect(split).toContainText('−47 kWh');
     }
   }
   await expect(page.getByText('Challenge complete!')).toBeVisible();
@@ -515,7 +548,7 @@ test('Fresh food compares the plant harvest with the crew food use', async ({ pa
   await page.getByRole('button', { name: 'Begin Fresh food' }).click();
   const grow = page.getByRole('button', { name: /Run the grow lamps/ });
   await expect(grow).toContainText('+31.2 g fresh food');
-  await expect(grow).toContainText('âˆ’15.6 kWh');
+  await expect(grow).toContainText('−15.6 kWh');
   await expect(grow.locator('.survival-action-gain').first()).toHaveCSS('color', 'rgb(134, 239, 172)');
   await expect(grow.locator('.survival-action-cost').first()).toHaveCSS('color', 'rgb(252, 165, 165)');
   for (let day = 1; day <= 6; day++) {
@@ -599,11 +632,11 @@ test('Storm alert applies the unshielded full hit and keeps dose after the storm
   await expect(page.getByText(/Predicted cosmic rays: 5.4 mSv/)).toBeVisible();
   await page.getByRole('button', { name: 'Start Storm alert' }).click();
   await expect(page.getByRole('button', { name: /Lab science/ })).toContainText('+2 science');
-  await expect(page.getByRole('button', { name: /Lab science/ })).toContainText('âˆ’15 kWh');
+  await expect(page.getByRole('button', { name: /Lab science/ })).toContainText('−15 kWh');
   await expect(page.getByRole('button', { name: /Moonwalk for science/ })).toContainText('+2 science');
-  await expect(page.getByRole('button', { name: /Moonwalk for science/ })).toContainText('âˆ’10 kWh');
-  await expect(page.getByRole('button', { name: /Moonwalk for science/ })).toContainText('âˆ’1.5 kg oxygen');
-  await expect(page.getByRole('button', { name: /^Rest/ })).toContainText('âˆ’1.6 kg oxygen');
+  await expect(page.getByRole('button', { name: /Moonwalk for science/ })).toContainText('−10 kWh');
+  await expect(page.getByRole('button', { name: /Moonwalk for science/ })).toContainText('−1.5 kg oxygen');
+  await expect(page.getByRole('button', { name: /^Rest/ })).toContainText('−1.6 kg oxygen');
   await expect(page.locator('.survival-action-consequence')).toHaveCount(0);
   await expect(page.getByText('Space weather alert: an event may arrive today or tomorrow.', { exact: true })).toHaveCount(0);
   let previousForecastHasRealStorm: boolean | null = null;
@@ -791,8 +824,8 @@ for (const age of ['7-9', '10-12'] as const) {
     await expect(page.getByRole('heading', { name: 'Into the dark' })).toBeVisible();
     const moonwalk = page.locator('[data-action="moonwalk"]');
     await expect(moonwalk).toContainText('+2 science');
-    await expect(moonwalk).toContainText('âˆ’10 kWh');
-    await expect(moonwalk).toContainText('âˆ’1.5 kg oxygen');
+    await expect(moonwalk).toContainText('−10 kWh');
+    await expect(moonwalk).toContainText('−1.5 kg oxygen');
     await expect(moonwalk.locator('.survival-action-gain')).toHaveCSS('color', 'rgb(134, 239, 172)');
     await expect(moonwalk.locator('.survival-action-cost').first()).toHaveCSS('color', 'rgb(252, 165, 165)');
     await expect(page.getByText('An example, not a forecast.', { exact: false })).toBeVisible();
@@ -810,7 +843,7 @@ for (const age of ['7-9', '10-12'] as const) {
     }
     await expect(page.getByRole('heading', { name: 'Challenge complete!' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Challenge debrief' })).toBeVisible();
-    await expect(page.getByText(/â˜…/)).toBeVisible();
+    await expect(page.getByText(/★/)).toBeVisible();
     const cards = page.locator('.survival-day-cards button');
     if (age === '10-12') {
       await expect(cards).toHaveCount(6);
