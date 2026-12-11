@@ -8,7 +8,7 @@ import { chapter5SourceLinks } from './survival/sourceLinks';
 import { stormAlertFactIds } from './survival/challengeFacts';
 import { SurvivalNavigation } from './survival/navigation';
 import { survivalVignettes } from './survival/vignettes';
-import { survivalSoundAssets, survivalTonePatterns } from './survival/sounds';
+import { survivalSoundAssets, survivalToneDurationMs, survivalTonePatterns } from './survival/sounds';
 import { stormArchiveHighlight } from './survival/stormBriefing';
 import { survivalLayoutMode, SURVIVAL_STACKED_LAYOUT_MAX_WIDTH } from './survival/layout';
 import { allFacts, lifeSupport, radiation } from '../../facts';
@@ -138,12 +138,14 @@ describe('Survival challenge visuals', () => {
 });
 
 describe('Survival sound cues', () => {
-  it('covers every challenge and uses the NASA recordings for landing and radio', () => {
+  it('keeps radio feedback short while retaining the NASA landing recording', () => {
     const availableCues = new Set([...Object.keys(survivalSoundAssets), ...Object.keys(survivalTonePatterns)]);
     for (const challenge of trainingOrder) expect(availableCues.has(challenge)).toBe(true);
     expect(survivalSoundAssets.landing).toContain('eagle-has-landed');
-    expect(survivalSoundAssets['Can you hear us?']).toContain('radio-message-in');
-    expect(survivalSoundAssets.send).toContain('radio-message-in-2');
+    expect(survivalTonePatterns['Can you hear us?']).toEqual([440, 523.3, 659.3]);
+    expect(survivalTonePatterns.send).toEqual([659.3, 523.3, 440]);
+    expect(survivalToneDurationMs(survivalTonePatterns['Can you hear us?'])).toBe(400);
+    expect(survivalToneDurationMs(survivalTonePatterns.send)).toBe(400);
     expect(Object.values(survivalTonePatterns).flat().every(frequency => frequency > 0)).toBe(true);
   });
 });

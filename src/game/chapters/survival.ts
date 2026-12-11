@@ -1205,7 +1205,7 @@ export class SurvivalScene extends ChapterScene {
         cancelLandingTimer();
         navigation.replace(showChallenges);
       });
-      const landingDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 2800;
+      const landingDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 1960;
       landingTimer = this.time.delayedCall(landingDuration, () => {
         landingTimer = null;
         navigation.replace(showChallenges);

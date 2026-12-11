@@ -126,8 +126,9 @@ test('source catalog resolves a source displayed in the equator briefing', async
 test('Survival plays credited landing and radio sounds and lets players mute them', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('junior-astronaut-chapter5-progress-v1', 'complete');
-    const target = window as Window & { survivalTestAudioEvents: string[] };
+    const target = window as Window & { survivalTestAudioEvents: string[]; survivalTestToneEvents: number[] };
     target.survivalTestAudioEvents = [];
+    target.survivalTestToneEvents = [];
     HTMLMediaElement.prototype.play = function () {
       target.survivalTestAudioEvents.push(this.src);
       return Promise.resolve();
@@ -135,11 +136,17 @@ test('Survival plays credited landing and radio sounds and lets players mute the
     HTMLMediaElement.prototype.pause = function () {
       target.survivalTestAudioEvents.push(`paused:${this.src}`);
     };
+    const createOscillator = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      target.survivalTestToneEvents.push(performance.now());
+      return createOscillator.call(this);
+    };
   });
   await enterDirectory(page, '10-12');
   await openMission(page, 'survival');
   await page.getByRole('button', { name: 'Near the south pole' }).click();
   await page.getByRole('button', { name: 'Choose Haworth' }).click();
+  await expect(page.locator('.survival-landing-lander')).toHaveCSS('animation-duration', '1.96s');
 
   const soundToggle = page.getByRole('button', { name: 'Sound effects: On' });
   await expect(soundToggle).toHaveAttribute('aria-pressed', 'true');
@@ -160,10 +167,12 @@ test('Survival plays credited landing and radio sounds and lets players mute the
   expect(played.some(url => url.includes('radio-message-in-'))).toBe(false);
   await page.getByRole('button', { name: 'Sound effects: Off' }).click();
   await expect(page.getByRole('button', { name: 'Sound effects: On' })).toHaveAttribute('aria-pressed', 'true');
+  const tonesBeforeSend = await page.evaluate(() => (window as Window & { survivalTestToneEvents: number[] }).survivalTestToneEvents.length);
   await page.getByRole('button', { name: /Rock science/ }).click();
   played = await page.evaluate(() => (window as Window & { survivalTestAudioEvents: string[] }).survivalTestAudioEvents);
-  expect(played.some(url => url.includes('radio-message-in-'))).toBe(true);
-  expect(played.some(url => url.includes('radio-message-in-2'))).toBe(true);
+  expect(played.some(url => url.includes('radio-message-in-'))).toBe(false);
+  const tonesAfterSend = await page.evaluate(() => (window as Window & { survivalTestToneEvents: number[] }).survivalTestToneEvents.length);
+  expect(tonesAfterSend - tonesBeforeSend).toBe(3);
 });
 
 test('standardized Survival Back follows one previous screen at a time', async ({ page }) => {
