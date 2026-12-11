@@ -37,7 +37,7 @@ import equatorImageUrl from '../../../assets/images/apollo11-moonwalker.jpg?url'
 import { regionImages } from './survival/regionImages';
 import { SurvivalNavigation } from './survival/navigation';
 import { survivalVignettes } from './survival/vignettes';
-import { SurvivalSoundEffects, type SurvivalSoundCue } from './survival/sounds';
+import { SURVIVAL_LANDING_AUDIO_DURATION_MS, SurvivalSoundEffects, type SurvivalSoundCue } from './survival/sounds';
 import { stormArchiveHighlight } from './survival/stormBriefing';
 
 type SurvivalScreen = 'sites' | 'regions' | 'landing' | 'challenges' | 'storm' | 'challenge' | 'debrief';
@@ -1219,7 +1219,7 @@ export class SurvivalScene extends ChapterScene {
         navigation.replace(showChallenges);
       });
       continueButton.disabled = true;
-      const landingDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 1960;
+      const landingDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : SURVIVAL_LANDING_AUDIO_DURATION_MS;
       landingTimer = this.time.delayedCall(landingDuration, () => {
         landingTimer = null;
         landingAnimationFinished = true;

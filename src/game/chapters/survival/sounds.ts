@@ -19,6 +19,8 @@ export const survivalTonePatterns = {
   'safe-return': [440, 523.3, 659.3],
 } as const satisfies Record<Exclude<SurvivalSoundCue, keyof typeof survivalSoundAssets>, readonly number[]>;
 
+export const SURVIVAL_LANDING_AUDIO_DURATION_MS = 1960;
+
 const TONE_NOTE_SPACING_SECONDS = 0.12;
 const TONE_NOTE_DURATION_SECONDS = 0.16;
 const SINGLE_TONE_DURATION_SECONDS = 0.07;
@@ -58,7 +60,7 @@ export class SurvivalSoundEffects {
       return;
     }
     if (isAssetCue(cue)) {
-      this.playAsset(survivalSoundAssets[cue], onComplete);
+      this.playAsset(survivalSoundAssets[cue], onComplete, SURVIVAL_LANDING_AUDIO_DURATION_MS);
       return;
     }
     this.playTone(survivalTonePatterns[cue]);
@@ -78,14 +80,16 @@ export class SurvivalSoundEffects {
     if (context) void context.close().catch(() => this.onError('Sound effects could not be stopped cleanly.'));
   }
 
-  private playAsset(url: string, onComplete?: () => void): void {
+  private playAsset(url: string, onComplete: (() => void) | undefined, durationMs: number): void {
     const player = new Audio(url);
     player.preload = 'auto';
     player.volume = 0.18;
     let completed = false;
+    const completionTimer = window.setTimeout(() => finish(true), durationMs + 100);
     const finish = (notifyCompletion: boolean) => {
       if (completed) return;
       completed = true;
+      window.clearTimeout(completionTimer);
       this.audioPlayers.delete(player);
       if (notifyCompletion) onComplete?.();
     };
