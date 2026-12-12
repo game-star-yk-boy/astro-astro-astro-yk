@@ -10,6 +10,7 @@ import { SurvivalNavigation } from './survival/navigation';
 import { survivalVignettes } from './survival/vignettes';
 import { survivalSoundAssets, survivalToneDurationMs, survivalTonePatterns } from './survival/sounds';
 import { stormArchiveHighlight } from './survival/stormBriefing';
+import { crewCompanionState } from './survival/crewCompanion';
 import { survivalLayoutMode, SURVIVAL_STACKED_LAYOUT_MAX_WIDTH } from './survival/layout';
 import { allFacts, lifeSupport, radiation } from '../../facts';
 import { food } from '../../facts/food';
@@ -134,6 +135,38 @@ describe('Survival challenge visuals', () => {
     expect(new Set(Object.values(survivalVignettes).map(scene => scene.id)).size).toBe(trainingOrder.length);
     expect(new Set(Object.values(survivalVignettes).map(scene => scene.animation)).size).toBe(trainingOrder.length);
     expect(Object.values(survivalVignettes).every(scene => scene.details.length > 0)).toBe(true);
+  });
+});
+
+describe('Survival crew companion', () => {
+  it('maps the lowest life-support gauge to red, amber, or green status', () => {
+    const readings = {
+      air: { value: 2, capacity: 8 },
+      energy: { value: 40, capacity: 200 },
+      dose: { value: 150, capacity: 600 },
+    };
+    expect(crewCompanionState(readings, false)).toMatchObject({
+      airLevel: 'low',
+      energyLevel: 'low',
+      supportLevel: 'red',
+      radiationWarning: false,
+      mood: 'concerned',
+      completed: false,
+    });
+
+    const midMission = crewCompanionState({
+      air: { value: 6, capacity: 8 },
+      energy: { value: 100, capacity: 200 },
+      dose: { value: 151, capacity: 600 },
+    }, false);
+    expect(midMission).toMatchObject({ airLevel: 'full', energyLevel: 'half', supportLevel: 'amber', radiationWarning: true, mood: 'alert' });
+
+    const completed = crewCompanionState({
+      air: { value: 8, capacity: 8 },
+      energy: { value: 200, capacity: 200 },
+      dose: { value: 151, capacity: 600 },
+    }, true);
+    expect(completed).toMatchObject({ airLevel: 'full', energyLevel: 'full', supportLevel: 'green', radiationWarning: true, mood: 'celebrating' });
   });
 });
 

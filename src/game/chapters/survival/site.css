@@ -5,22 +5,7 @@
 .survival-sound-control{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 0 14px}
 .survival-panel button.survival-sound-toggle{width:auto;margin:0;padding:10px 14px;font-size:15px}
 .survival-sound-control small{font-size:13px}
-.survival-panel .survival-mission-failed{width:fit-content;margin:22px 0 12px;padding:12px 20px;border-left:10px solid #ff5263;border-radius:6px;background:#3b1420;color:#ff8791;font-size:clamp(32px,5vw,56px);font-weight:900;letter-spacing:.04em;line-height:1.1;animation:survival-failure-alert 700ms ease-in-out 3}
-.survival-failure-animation{position:relative;isolation:isolate;width:min(100%,560px);height:190px;overflow:hidden;border:1px solid #56849a;border-radius:12px;background:radial-gradient(ellipse at 50% 100%,#263852 0%,#101b31 43%,#060b15 100%)}
-.survival-failure-animation::after{position:absolute;inset:0;z-index:0;content:"";pointer-events:none;background:linear-gradient(180deg,#07142655,transparent 58%,#070b13aa)}
-.survival-failure-stars{position:absolute;inset:0;background-image:radial-gradient(2px 2px at 12% 25%,#fff 60%,transparent),radial-gradient(1px 1px at 35% 17%,#fff 60%,transparent),radial-gradient(2px 2px at 78% 32%,#fff 60%,transparent),radial-gradient(1px 1px at 91% 13%,#fff 60%,transparent),radial-gradient(1px 1px at 62% 10%,#fff 60%,transparent)}
-.survival-failure-lunar-ground{position:absolute;right:-5%;bottom:-45px;left:-5%;height:100px;border-radius:50% 50% 0 0;background:linear-gradient(170deg,#7b8592,#30394a 70%)}
-.survival-failure-return-craft{position:absolute;bottom:40px;left:50%;z-index:1;width:42px;height:58px;border:2px solid #d5e0e7;border-radius:45% 45% 18% 18%;background:linear-gradient(90deg,#8796a2,#f0f3f5 46%,#82909b);transform:translateX(-50%);animation:survival-failure-liftoff 3.2s cubic-bezier(.36,.1,.54,1) forwards}
-.survival-failure-return-craft::before,.survival-failure-return-craft::after{position:absolute;bottom:0;width:13px;height:24px;content:"";background:#b4c0c8;clip-path:polygon(0 100%,50% 0,100% 100%)}
-.survival-failure-return-craft::before{left:-10px}
-.survival-failure-return-craft::after{right:-10px}
-.survival-failure-window{position:absolute;top:15px;left:12px;width:14px;height:14px;border:2px solid #f0f3f5;border-radius:50%;background:#56d8ef}
-.survival-failure-flame{position:absolute;bottom:-38px;left:10px;width:18px;height:39px;background:linear-gradient(#fff7a1,#ffad42 45%,#ff6238 75%,transparent);clip-path:polygon(12% 0,88% 0,50% 100%);animation:survival-failure-exhaust 180ms ease-in-out infinite alternate}
-.survival-panel .survival-failure-caption{margin:8px 0 20px;color:#b8cbd9;font-size:16px}
-@keyframes survival-failure-alert{50%{box-shadow:0 0 24px #ff526366}}
-@keyframes survival-failure-liftoff{0%,12%{transform:translate(-50%,0)}100%{transform:translate(-50%,-240px)}}
-@keyframes survival-failure-exhaust{from{opacity:.55;transform:scaleY(.75)}to{opacity:1;transform:scaleY(1.12)}}
-@media(prefers-reduced-motion:reduce){.survival-panel .survival-mission-failed,.survival-failure-return-craft,.survival-failure-flame{animation:none}.survival-failure-return-craft{transform:translate(-50%,-90px)}}
+.survival-panel .survival-mission-failed{width:fit-content;margin:22px 0 12px;padding:12px 20px;border-left:10px solid #ff5263;border-radius:6px;background:#3b1420;color:#ff8791;font-size:clamp(32px,5vw,56px);font-weight:900;letter-spacing:.04em;line-height:1.1}
 .survival-challenge-vignette{position:relative;isolation:isolate;width:min(100%,860px);height:92px;margin:10px 0 16px;overflow:hidden;border:1px solid #34516a;border-radius:12px;background:linear-gradient(180deg,#0d2340,#172d42 72%,#283745);pointer-events:none}
 .survival-challenge-vignette::before{position:absolute;inset:0;content:"";background-image:radial-gradient(2px 2px at 12% 25%,#fff 60%,transparent),radial-gradient(1px 1px at 32% 48%,#c9e8ff 60%,transparent),radial-gradient(2px 2px at 78% 20%,#fff 60%,transparent),radial-gradient(1px 1px at 92% 43%,#c9e8ff 60%,transparent)}
 .survival-challenge-vignette::after{position:absolute;right:-5%;bottom:-34px;left:-5%;height:50px;border-radius:50% 50% 0 0;background:linear-gradient(180deg,#344454,#192738);content:""}

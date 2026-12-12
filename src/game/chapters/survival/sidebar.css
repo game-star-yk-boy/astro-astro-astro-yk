@@ -1,12 +1,449 @@
-.survival-sidebar{box-sizing:border-box;width:min(100%,320px);padding:18px;background:#102840;color:#eef7ff;border:1px solid #56849a;border-radius:14px;font-family:Arial,sans-serif}
-.survival-sidebar h3{margin:0 0 12px;font-size:20px}
-.survival-sidebar p{margin:8px 0 0;font-size:16px;line-height:1.4}
-.survival-gauge{padding:20px 0;border-bottom:1px solid #56849a}
-.survival-gauge.main progress{height:24px}
-.survival-gauge.extra{padding:12px 0}
-.survival-gauge.extra h3{font-size:16px}
-.survival-gauge.extra p{font-size:14px}
-.survival-gauge.extra progress{height:12px}
-.survival-sidebar progress{display:block;width:100%;accent-color:#9efaf0}
-.survival-science-goal{padding-top:22px}
-.survival-science-goal progress{height:16px;accent-color:#f7d57a}
+.survival-sidebar {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 320px);
+  padding: 14px 18px 18px;
+  border: 2px solid #aebcc7;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #25394c, #102840 42%, #0c2032);
+  color: #eef7ff;
+  box-shadow: inset 0 0 0 5px #172b3d, 0 8px 0 #738897;
+  font-family: Arial, sans-serif;
+}
+
+.survival-sidebar h3 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.survival-sidebar p {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.survival-resource-robot-face {
+  position: relative;
+  display: flex;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.survival-resource-robot-face::before,
+.survival-resource-robot-face::after {
+  position: absolute;
+  top: 17px;
+  width: 10px;
+  height: 28px;
+  border: 2px solid #aebcc7;
+  border-radius: 8px;
+  background: #425b70;
+  content: "";
+}
+
+.survival-resource-robot-face::before {
+  left: -22px;
+}
+
+.survival-resource-robot-face::after {
+  right: -22px;
+}
+
+.survival-resource-robot-antenna {
+  position: absolute;
+  top: 1px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 14px;
+  border-radius: 4px;
+  background: #9deafa;
+}
+
+.survival-resource-robot-antenna::after {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffcf70;
+  content: "";
+}
+
+.survival-resource-robot-eyes {
+  position: relative;
+  width: 52px;
+  height: 25px;
+  border: 2px solid #b9c9d4;
+  border-radius: 12px;
+  background: #dce7ec;
+  box-shadow: 0 0 10px #9deafa55;
+}
+
+.survival-resource-robot-eyes::before,
+.survival-resource-robot-eyes::after {
+  position: absolute;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1b566c;
+  box-shadow: 0 0 6px #9deafa;
+  content: "";
+}
+
+.survival-resource-robot-eyes::before {
+  left: 10px;
+}
+
+.survival-resource-robot-eyes::after {
+  right: 10px;
+}
+
+.survival-resource-robot-mouth {
+  position: absolute;
+  bottom: 1px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 4px;
+  border-radius: 4px;
+  background: #9deafa;
+}
+
+.survival-resource-robot-face[data-radiation-warning=true] .survival-resource-robot-eyes::before,
+.survival-resource-robot-face[data-radiation-warning=true] .survival-resource-robot-eyes::after {
+  background: #ff5964;
+  box-shadow: 0 0 8px #ff5964;
+}
+
+.survival-resource-robot-face[data-mood=celebrating] .survival-resource-robot-mouth {
+  width: 20px;
+  height: 8px;
+  left: calc(50% - 10px);
+  border-radius: 0 0 12px 12px;
+}
+
+.survival-gauge {
+  padding: 20px 0;
+  border-bottom: 1px solid #56849a;
+}
+
+.survival-gauge.main progress {
+  height: 24px;
+}
+
+.survival-gauge.extra {
+  padding: 12px 0;
+}
+
+.survival-gauge.extra h3 {
+  font-size: 16px;
+}
+
+.survival-gauge.extra p {
+  font-size: 14px;
+}
+
+.survival-gauge.extra progress {
+  height: 12px;
+}
+
+.survival-sidebar progress {
+  display: block;
+  width: 100%;
+  accent-color: #9efaf0;
+}
+
+.survival-science-goal {
+  padding-top: 22px;
+}
+
+.survival-science-goal progress {
+  height: 16px;
+  accent-color: #f7d57a;
+}
+
+.survival-crew-day-status {
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border: 2px solid #56849a;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #102840, #163952);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.survival-crew-day-status[data-support-level=green] {
+  border-color: #3ce58b;
+  box-shadow: 0 0 18px #3ce58b66;
+}
+
+.survival-crew-day-status[data-support-level=amber] {
+  border-color: #ffc857;
+  box-shadow: 0 0 18px #ffc85766;
+}
+
+.survival-crew-day-status[data-support-level=red] {
+  border-color: #ff5964;
+  box-shadow: 0 0 18px #ff596466;
+}
+
+.survival-crew-day-row {
+  display: flex;
+  min-height: 140px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.survival-crew-status-details {
+  min-width: 0;
+}
+
+.survival-crew-status-details h2 {
+  margin: 0 0 8px;
+  color: #9efaf0;
+  font-size: 23px;
+}
+
+.survival-crew-status-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.survival-crew-status-list li {
+  margin: 5px 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.survival-crew-status-list [data-status=radiation] {
+  color: #ffe1ab;
+}
+
+.survival-crew-day-status[data-radiation-warning=true] .survival-crew-status-list [data-status=radiation] {
+  color: #ffd2d4;
+}
+
+.survival-crew-status-list [data-status=outcome] {
+  color: #cffff7;
+  font-weight: 700;
+}
+
+.survival-astronaut {
+  position: relative;
+  flex: 0 0 100px;
+  width: 100px;
+  height: 132px;
+}
+
+.survival-astronaut-helmet {
+  position: absolute;
+  top: 3px;
+  left: 21px;
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 4px solid #d5e0e7;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #9deafa, #397391 70%);
+  box-shadow: inset 0 0 10px #d5faff88;
+}
+
+.survival-astronaut-face {
+  position: relative;
+  width: 30px;
+  height: 33px;
+  border-radius: 48% 48% 46% 46%;
+  background: #efc59c;
+}
+
+.survival-astronaut-eye-left,
+.survival-astronaut-eye-right {
+  position: absolute;
+  top: 12px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #172438;
+}
+
+.survival-astronaut-eye-left {
+  left: 7px;
+}
+
+.survival-astronaut-eye-right {
+  right: 7px;
+}
+
+.survival-astronaut-mouth {
+  position: absolute;
+  bottom: 6px;
+  left: 11px;
+  width: 9px;
+  height: 4px;
+  border-bottom: 2px solid #7f3440;
+  border-radius: 0 0 50% 50%;
+}
+
+.survival-astronaut-suit {
+  position: absolute;
+  bottom: 0;
+  left: 28px;
+  width: 44px;
+  height: 56px;
+  border: 2px solid #d5e0e7;
+  border-radius: 17px 17px 9px 9px;
+  background: linear-gradient(90deg, #9aa9b5, #f0f3f5 48%, #8798a5);
+}
+
+.survival-astronaut-suit::after {
+  position: absolute;
+  top: 15px;
+  left: 16px;
+  width: 12px;
+  height: 15px;
+  border: 2px solid #516b7b;
+  border-radius: 3px;
+  background: #48c8e3;
+  content: "";
+}
+
+.survival-astronaut-arm {
+  position: absolute;
+  z-index: 1;
+  top: 69px;
+  width: 16px;
+  height: 5px;
+  border-radius: 5px;
+  background: #d5e0e7;
+  transform-origin: center right;
+  transition: transform 180ms ease;
+}
+
+.survival-astronaut-arm.left {
+  left: 14px;
+  transform: rotate(24deg);
+}
+
+.survival-astronaut-arm.right {
+  right: 14px;
+  transform-origin: center left;
+  transform: rotate(-24deg);
+}
+
+.survival-astronaut-hand {
+  position: absolute;
+  z-index: 2;
+  top: 72px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #d5e0e7;
+  border-radius: 50%;
+  background: #efc59c;
+  transition: transform 180ms ease;
+}
+
+.survival-astronaut-hand.left {
+  left: 3px;
+}
+
+.survival-astronaut-hand.right {
+  right: 3px;
+}
+
+.survival-astronaut[data-mood=concerned] .survival-astronaut-mouth {
+  bottom: 4px;
+  height: 7px;
+  border-top: 2px solid #7f3440;
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0;
+}
+
+.survival-astronaut[data-mood=tired] .survival-astronaut-mouth {
+  height: 2px;
+  border-bottom: 1px solid #7f3440;
+}
+
+.survival-astronaut[data-mood=concerned] .survival-astronaut-arm,
+.survival-astronaut[data-mood=tired] .survival-astronaut-arm {
+  transform: rotate(65deg) translateX(2px);
+}
+
+.survival-astronaut[data-mood=concerned] .survival-astronaut-arm.right,
+.survival-astronaut[data-mood=tired] .survival-astronaut-arm.right {
+  transform: rotate(-65deg) translateX(-2px);
+}
+
+.survival-astronaut[data-mood=concerned] .survival-astronaut-hand,
+.survival-astronaut[data-mood=tired] .survival-astronaut-hand,
+.survival-astronaut[data-mood=happy] .survival-astronaut-hand {
+  transform: translateY(11px);
+}
+
+.survival-astronaut[data-mood=celebrating] {
+  animation: survival-astronaut-celebrate 480ms ease-in-out infinite alternate;
+}
+
+.survival-astronaut[data-mood=celebrating] .survival-astronaut-arm.left {
+  transform: rotate(-55deg);
+}
+
+.survival-astronaut[data-mood=celebrating] .survival-astronaut-arm.right {
+  transform: rotate(55deg);
+}
+
+.survival-astronaut[data-mood=celebrating] .survival-astronaut-hand {
+  transform: translateY(-30px);
+}
+
+.survival-astronaut[data-mood=happy] .survival-astronaut-mouth,
+.survival-astronaut[data-mood=celebrating] .survival-astronaut-mouth {
+  bottom: 5px;
+  height: 8px;
+  border-bottom: 3px solid #7f3440;
+  border-radius: 0 0 50% 50%;
+}
+
+@keyframes survival-astronaut-celebrate {
+  to {
+    transform: translateY(-12px) rotate(-3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .survival-astronaut[data-mood=celebrating],
+  .survival-astronaut-arm,
+  .survival-astronaut-hand,
+  .survival-crew-day-status {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .survival-sidebar {
+    width: 100%;
+  }
+
+  .survival-crew-day-row {
+    gap: 12px;
+  }
+
+  .survival-crew-status-details h2 {
+    font-size: 20px;
+  }
+
+  .survival-crew-status-list li {
+    font-size: 13px;
+  }
+
+  .survival-astronaut {
+    transform: scale(.88);
+    transform-origin: center;
+  }
+}

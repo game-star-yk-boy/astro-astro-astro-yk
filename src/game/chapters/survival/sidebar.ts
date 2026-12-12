@@ -1,6 +1,7 @@
 import type { AgeRange } from '../../../playerProfile';
 import type { ChallengeGaugeConfig, GaugeReading, ResourceId } from '../../../data/chapter5/gauges';
 import { gaugeModel } from '../../../rules/chapter5/gauges';
+import { crewCompanionState } from './crewCompanion';
 import './sidebar.css';
 
 /** Render from the current challenge's data; rebuilding replaces the previous gauges. */
@@ -11,6 +12,7 @@ export function renderSidebar(
   science: number,
   age: AgeRange | null,
   crewCount: number,
+  completed = false,
 ): void {
   const ids = [...challenge.main, challenge.extra, ...(challenge.additional ?? [])];
   if (challenge.main.length !== 2 || new Set(ids).size !== ids.length) {
@@ -22,6 +24,17 @@ export function renderSidebar(
   const sidebar = document.createElement('aside');
   sidebar.className = 'survival-sidebar';
   sidebar.setAttribute('aria-label', 'Challenge resources');
+  const robotFace = document.createElement('div');
+  robotFace.className = 'survival-resource-robot-face';
+  robotFace.setAttribute('aria-hidden', 'true');
+  const antenna = document.createElement('span');
+  antenna.className = 'survival-resource-robot-antenna';
+  const robotEyes = document.createElement('span');
+  robotEyes.className = 'survival-resource-robot-eyes';
+  const robotMouth = document.createElement('span');
+  robotMouth.className = 'survival-resource-robot-mouth';
+  robotFace.append(antenna, robotEyes, robotMouth);
+  sidebar.append(robotFace);
   for (const id of ids) {
     const reading = readings[id];
     if (!reading) throw new Error(`Missing reading: ${id}`);
@@ -54,5 +67,8 @@ export function renderSidebar(
   progress.setAttribute('aria-valuetext', text.textContent);
   goal.append(title, progress, text);
   sidebar.append(goal);
+  const crew = crewCompanionState(readings, completed);
+  robotFace.dataset.mood = crew.mood;
+  robotFace.dataset.radiationWarning = String(crew.radiationWarning);
   host.replaceChildren(sidebar);
 }

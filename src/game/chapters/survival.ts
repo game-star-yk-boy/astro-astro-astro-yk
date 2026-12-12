@@ -14,6 +14,7 @@ import { LABEL_WORDS } from '../../facts/types';
 import { intoTheDark } from '../../data/chapter5/challenges/into-the-dark';
 import { advanceIntoTheDark, isDark, replayToMorning, startIntoTheDark } from '../../rules/chapter5/into-the-dark';
 import { renderSidebar } from './survival/sidebar';
+import { renderCrewDayStatus } from './survival/crewCompanion';
 import type { DecisionLogEntry } from '../../rules/chapter5/log';
 import { findTurningPoint } from '../../rules/chapter5/turning-point';
 import { stormAlert } from '../../data/chapter5/challenges/storm-alert';
@@ -225,24 +226,11 @@ export class SurvivalScene extends ChapterScene {
       panel.append(element);
     };
     const missionFailedBanner = (host: HTMLElement = panel) => {
-      sounds.play('safe-return');
       const title = document.createElement('h2');
       title.className = 'survival-mission-failed';
       title.setAttribute('aria-live', 'polite');
       title.textContent = 'MISSION FAILED';
-      const animation = document.createElement('div');
-      animation.className = 'survival-failure-animation';
-      animation.setAttribute('role', 'img');
-      animation.setAttribute('aria-label', 'The crew is safely lifting off to return home.');
-      for (const part of ['stars', 'lunar-ground', 'return-craft', 'window', 'flame']) {
-        const element = document.createElement('span');
-        element.className = `survival-failure-${part}`;
-        animation.append(element);
-      }
-      const caption = document.createElement('p');
-      caption.className = 'survival-failure-caption';
-      caption.textContent = 'The crew is returning safely.';
-      host.append(title, animation, caption);
+      host.append(title);
     };
     const appendSourceLinks = (container: HTMLElement, keys: readonly string[]) => {
       container.append('Sources: ');
@@ -601,11 +589,14 @@ export class SurvivalScene extends ChapterScene {
         const layout = document.createElement('div');
         layout.className = 'survival-challenge-layout';
         const sidebarHost = document.createElement('div');
-        renderSidebar(sidebarHost, intoTheDark.gauges, {
+        const readings = {
           energy: { value: challengeState.energy, capacity: intoTheDark.startingEnergy },
           air: { value: challengeState.air, capacity: intoTheDark.startingAir },
           dose: { value: challengeState.dose, capacity: intoTheDark.doseGaugeCapacity },
-        }, challengeState.science, getPlayerProfile().ageRange, intoTheDark.crewCount);
+        };
+        const ended = challengeState.ending !== null;
+        const completed = ended && !isMissionFailure(challengeState.ending === 'complete', challengeState.science);
+        renderSidebar(sidebarHost, intoTheDark.gauges, readings, challengeState.science, getPlayerProfile().ageRange, intoTheDark.crewCount, completed);
         const content = document.createElement('main');
         content.className = 'survival-challenge-main';
         const addText = (tag: 'p' | 'h2' | 'small', value: string) => {
@@ -613,6 +604,14 @@ export class SurvivalScene extends ChapterScene {
           element.textContent = value;
           content.append(element);
         };
+        const statusDay = showResult && challengeState.lastResult
+          ? `Day ${challengeState.lastResult.day} of ${intoTheDark.lengthDays}`
+          : completed
+            ? 'Challenge complete'
+            : ended
+            ? `Day ${challengeState.lastResult?.day ?? challengeState.day} of ${intoTheDark.lengthDays}`
+              : `Day ${challengeState.day} of ${intoTheDark.lengthDays}`;
+        content.append(renderCrewDayStatus(statusDay, readings, completed));
         const timeline = document.createElement('ol');
         timeline.className = 'survival-light-timeline';
         timeline.setAttribute('aria-label', 'Example light pattern');
@@ -723,7 +722,6 @@ export class SurvivalScene extends ChapterScene {
           }
         } else {
           const day = challengeState.day;
-          addText('h2', `Day ${day} of ${intoTheDark.lengthDays}`);
           addText('p', `Today: ${isDark(day) ? 'dark, no solar energy' : 'sunny, solar panels can add energy'}. Tomorrow: ${day === intoTheDark.lengthDays ? 'challenge ends' : isDark(day + 1) ? 'dark' : 'sunny'}.`);
           if (getPlayerProfile().ageRange !== '10-12') {
             const tip = document.createElement('p'); tip.dataset.ageTip = 'true'; tip.textContent = `💡 tip: ${intoTheDark.tips[(day - 1) % intoTheDark.tips.length]}`; content.append(tip);
@@ -850,11 +848,14 @@ export class SurvivalScene extends ChapterScene {
             panel.append(challengeAnimation('Storm alert'));
             progressStrip('Storm alert'); appendTrainingLog();
             const host = document.createElement('div');
-            renderSidebar(host, stormAlert.gauges, {
+            const readings = {
               energy: { value: state.base.energy, capacity: settings.startingEnergy },
               air: { value: state.base.air, capacity: settings.startingAir },
               dose: { value: state.stormDose, capacity: stormAlert.stormLimit },
-            }, state.science, getPlayerProfile().ageRange, settings.crewCount);
+            };
+            const ended = state.ended;
+            const completed = ended && !isMissionFailure(state.ending === 'Challenge complete!', state.science);
+            renderSidebar(host, stormAlert.gauges, readings, state.science, getPlayerProfile().ageRange, settings.crewCount, completed);
             const layout = document.createElement('div');
             layout.className = 'survival-challenge-layout';
             const content = document.createElement('main');
@@ -866,6 +867,11 @@ export class SurvivalScene extends ChapterScene {
               element.textContent = text;
               content.append(element);
             };
+            content.append(renderCrewDayStatus(
+              ended ? completed ? 'Challenge complete' : `Day ${state.base.day} of ${stormAlert.lengthDays}` : `Day ${state.base.day} of ${stormAlert.lengthDays}`,
+              readings,
+              completed,
+            ));
             challengeParagraph(`Storm gauge: ${state.stormDose} mSv cumulative (game estimate) · Single-storm line: ${stormAlert.stormLimit} mSv · Total this mission: ${state.totalDose} mSv.`);
             if (state.lastMessage) challengeParagraph(state.lastMessage);
             if (state.ended) {
@@ -881,7 +887,7 @@ export class SurvivalScene extends ChapterScene {
               return;
             }
             const day = state.base.day;
-            challengeParagraph(`Day ${day} of ${stormAlert.lengthDays}. Shelter ${state.built ? 'built' : 'not built'}.`);
+            challengeParagraph(`Shelter ${state.built ? 'built' : 'not built'}.`);
             challengeParagraph('Building a shelter stacks water bags around the bunks and costs the day’s science. Taking shelter also costs the day’s science.');
             const warnings = state.alerts.filter(alert => alert.arrivalDay === day);
             const forecastEvents = new Map(state.alerts.filter(alert => alert.warningDay === day).map(alert => [alert.flareId, alert]));
@@ -935,11 +941,14 @@ export class SurvivalScene extends ChapterScene {
         panel.append(challengeAnimation('Can you hear us?'));
         progressStrip('Can you hear us?'); appendTrainingLog();
         const sidebar = document.createElement('div');
-        renderSidebar(sidebar, canYouHearUs.gauges, {
+        const readings = {
           data: { value: state.waiting, capacity: settings.scienceGoal },
           energy: { value: state.energy, capacity: settings.contactStartingEnergy },
           dose: { value: state.dose, capacity: chapter5Facts['radiation.careerLimit'].value },
-        }, state.sent, getPlayerProfile().ageRange, settings.crewCount);
+        };
+        const ended = state.ended;
+        const completed = ended && !isMissionFailure(state.ending === 'complete', state.sent);
+        renderSidebar(sidebar, canYouHearUs.gauges, readings, state.sent, getPlayerProfile().ageRange, settings.crewCount, completed);
         const layout = document.createElement('div');
         layout.className = 'survival-challenge-layout';
         const content = document.createElement('main');
@@ -951,6 +960,12 @@ export class SurvivalScene extends ChapterScene {
           element.textContent = text;
           content.append(element);
         };
+        const inView = contactDays(region).includes(state.day);
+        content.append(renderCrewDayStatus(
+          ended ? completed ? 'Challenge complete' : `Day ${state.day} of ${canYouHearUs.lengthDays}` : `Day ${state.day} of ${canYouHearUs.lengthDays}: Earth ${inView ? 'in view' : 'blocked'}`,
+          readings,
+          completed,
+        ));
         const timeline = document.createElement('ol');
         timeline.className = 'survival-light-timeline';
         timeline.setAttribute('aria-label', 'Earth contact timeline');
@@ -977,8 +992,6 @@ export class SurvivalScene extends ChapterScene {
           appendCommonDebrief();
           return;
         }
-        const inView = contactDays(region).includes(state.day);
-        challengeParagraph(`Day ${state.day} of ${canYouHearUs.lengthDays}: ${inView ? 'Earth in view' : 'Earth blocked'}.`);
         if (contactWarning(state)) { challengeParagraph('Mission Control: space weather alert.'); challengeParagraph(factText('communication.radioDelay', getPlayerProfile().ageRange)); }
         const actions: { id: ContactAction; label: string; available: boolean }[] = [
           { id: 'lab', label: 'Lab science', available: true },
@@ -1024,11 +1037,14 @@ export class SurvivalScene extends ChapterScene {
         panel.append(challengeAnimation('Fresh food'));
         progressStrip('Fresh food'); appendTrainingLog();
         const sidebar = document.createElement('div');
-        renderSidebar(sidebar, freshFood.gauges, {
+        const readings = {
           food: { value: state.food, capacity: settings.foodStartingSupply + settings.foodDeliveryAmount },
           energy: { value: state.energy, capacity: settings.foodStartingEnergy },
           water: { value: state.water, capacity: settings.foodStartingWater },
-        }, state.science, getPlayerProfile().ageRange, settings.crewCount);
+        };
+        const ended = state.ending !== null;
+        const completed = ended && !isMissionFailure(state.ending === 'complete', state.science);
+        renderSidebar(sidebar, freshFood.gauges, readings, state.science, getPlayerProfile().ageRange, settings.crewCount, completed);
         const layout = document.createElement('div');
         layout.className = 'survival-challenge-layout';
         const content = document.createElement('main');
@@ -1040,6 +1056,11 @@ export class SurvivalScene extends ChapterScene {
           element.textContent = text;
           content.append(element);
         };
+        content.append(renderCrewDayStatus(
+          ended ? completed ? 'Challenge complete' : `Day ${state.day} of ${freshFood.lengthDays}` : `Day ${state.day} of ${freshFood.lengthDays}`,
+          readings,
+          completed,
+        ));
         if (state.message) challengeParagraph(getPlayerProfile().ageRange === '10-12' ? state.message : 'Your choices changed the food, water and energy supplies. Check the bars.');
         if (state.ending) {
           const failed = isMissionFailure(state.ending === 'complete', state.science);
@@ -1053,7 +1074,7 @@ export class SurvivalScene extends ChapterScene {
           appendCommonDebrief();
           return;
         }
-        challengeParagraph(`Day ${state.day} of ${freshFood.lengthDays}. Cargo was expected on day ${settings.foodExpectedDeliveryDay} and will be one day late.`);
+        challengeParagraph(`Cargo was expected on day ${settings.foodExpectedDeliveryDay} and will be one day late.`);
         challengeParagraph(`Grow lamps: ${settings.plantArea} m² × ${chapter5Facts['food.plantPower'].value} kW/m² × ${settings.lampHours} hours = ${freshFood.lampEnergy} kWh. The low estimate is ${chapter5Facts['food.gramsPerKwh'].range[0]} g per kWh.`);
         const choices: { id: FoodAction; title: string }[] = [{ id: 'lamps', title: 'Run the grow lamps' }, { id: 'rest', title: 'Rest' }];
         const freshYield = Number((freshFood.lampEnergy * chapter5Facts['food.gramsPerKwh'].range![0]).toFixed(settings.displayDecimals));
@@ -1083,12 +1104,15 @@ export class SurvivalScene extends ChapterScene {
           const item = document.createElement('li'); item.textContent = `Day ${day}: ${isDark(day) ? 'dark' : 'sunny'}`; timeline.append(item);
         }
         const sidebar = document.createElement('div');
-        renderSidebar(sidebar, iceToAir.gauges, {
+        const readings = {
           air: { value: state.air, capacity: settings.iceStartingAir },
           energy: { value: state.energy, capacity: settings.iceStartingEnergy },
           dose: { value: state.dose, capacity: chapter5Facts['radiation.careerLimit'].value },
           ice: { value: state.ice, capacity: iceToAir.icePerBatch },
-        }, state.science, getPlayerProfile().ageRange, settings.crewCount);
+        };
+        const ended = state.ending !== null;
+        const completed = ended && !isMissionFailure(state.ending === 'complete', state.science);
+        renderSidebar(sidebar, iceToAir.gauges, readings, state.science, getPlayerProfile().ageRange, settings.crewCount, completed);
         const layout = document.createElement('div');
         layout.className = 'survival-challenge-layout';
         const content = document.createElement('main');
@@ -1100,6 +1124,11 @@ export class SurvivalScene extends ChapterScene {
           element.textContent = text;
           content.append(element);
         };
+        content.append(renderCrewDayStatus(
+          ended ? completed ? 'Challenge complete' : `Day ${state.day} of ${iceToAir.lengthDays}` : `Day ${state.day} of ${iceToAir.lengthDays}`,
+          readings,
+          completed,
+        ));
         content.append(timeline);
         challengeParagraph('An example, not a forecast.');
         if (state.message) challengeParagraph(state.message);
@@ -1114,7 +1143,7 @@ export class SurvivalScene extends ChapterScene {
           appendCommonDebrief();
           return;
         }
-        challengeParagraph(`Day ${state.day} of ${iceToAir.lengthDays}. Ice: ${state.ice} kg.`);
+        challengeParagraph(`Ice: ${state.ice} kg.`);
         if (state.alerts.some(alert => alert.warningDay === state.day || alert.arrivalDay === state.day)) challengeParagraph('Space weather alert: a moonwalk can add radiation dose.');
         if (region === 'haworth') {
           challengeParagraph('One study found Haworth had the most ice-friendly ground; this training rule gives 1.5 times as much ice per dig.');
