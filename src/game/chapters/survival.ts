@@ -44,6 +44,12 @@ import makeOxygenVideo from '../../../assets/chapters/survival/animations/make-o
 import scienceLabVideo from '../../../assets/chapters/survival/animations/science-lab.mp4?url';
 import moonwalkVideo from '../../../assets/chapters/survival/animations/moonwalk-science.mp4?url';
 import restVideo from '../../../assets/chapters/survival/animations/rest.mp4?url';
+import rockScienceVideo from '../../../assets/chapters/survival/animations/rock-science.mp4?url';
+import sendDataVideo from '../../../assets/chapters/survival/animations/send-data.mp4?url';
+import makePowerVideo from '../../../assets/chapters/survival/animations/make-power.mp4?url';
+import growLampsVideo from '../../../assets/chapters/survival/animations/grow-lamps.mp4?url';
+import digIceVideo from '../../../assets/chapters/survival/animations/dig-ice.mp4?url';
+import meltSplitIceVideo from '../../../assets/chapters/survival/animations/melt-split-ice.mp4?url';
 
 type SurvivalScreen = 'sites' | 'regions' | 'landing' | 'challenges' | 'storm' | 'challenge' | 'debrief';
 type SurvivalCheckpoint = Readonly<{
@@ -236,7 +242,7 @@ export class SurvivalScene extends ChapterScene {
       title.textContent = 'MISSION FAILED';
       host.append(title);
     };
-    const playIntoTheDarkAnimations = async (clips: readonly { src: string; label: string }[]) => {
+    const playActionAnimations = async (clips: readonly { src: string; label: string }[]) => {
       for (const clip of clips) {
         await new Promise<void>(resolve => {
           const overlay = document.createElement('section');
@@ -778,7 +784,7 @@ export class SurvivalScene extends ChapterScene {
                 { src: action.id === 'lab' ? scienceLabVideo : action.id === 'moonwalk' ? moonwalkVideo : action.id === 'rest' ? restVideo : makeOxygenVideo,
                   label: action.id === 'lab' ? 'Science lab' : action.id === 'moonwalk' ? 'Moonwalk collecting rocks' : action.id === 'rest' ? 'Astronauts resting' : 'Making oxygen' },
               ];
-              void playIntoTheDarkAnimations(clips).then(() => render(true));
+              void playActionAnimations(clips).then(() => render(true));
             }, content);
             choice.dataset.action = action.id;
           }
@@ -964,7 +970,7 @@ export class SurvivalScene extends ChapterScene {
                   ...(oxygen > 0 ? [{ src: makeOxygenVideo, label: 'Making oxygen' }] : []),
                   ...(actionVideo ? [{ src: actionVideo, label: action.id === 'lab' ? 'Science lab' : action.id === 'moonwalk' ? 'Moonwalk collecting rocks' : 'Astronauts resting' }] : []),
                 ];
-                void playIntoTheDarkAnimations(clips).then(renderDay);
+                void playActionAnimations(clips).then(renderDay);
               }, content);
             }
             for (const id of stormAlertFactIds(state.plan.sun)) content.append(factElement(id));
@@ -1065,7 +1071,13 @@ export class SurvivalScene extends ChapterScene {
                   ? settings.rockScienceCost
                   : 0;
             record(action.id, 0, expense, action.label, `Energy ${before.energy} -> ${state.energy} kWh; data sent ${before.sent} -> ${state.sent}.`, state.sent - before.sent, state.energy, settings.contactStartingEnergy);
-            render();
+            const actionVideo = action.id === 'lab' ? scienceLabVideo
+              : action.id === 'send' ? sendDataVideo
+                : action.id === 'rock' ? rockScienceVideo
+                  : action.id === 'power' ? makePowerVideo
+                    : action.id === 'rest' ? restVideo
+                      : undefined;
+            void playActionAnimations(actionVideo ? [{ src: actionVideo, label: action.label }] : []).then(render);
           }, content, action.id === 'send' || action.id === 'rock' ? 'send' : 'choice');
           item.disabled = !action.available;
         }
@@ -1129,7 +1141,13 @@ export class SurvivalScene extends ChapterScene {
           const deltas = choice.id === 'lamps'
             ? [`+${freshYield} g fresh food`, `−${Number(freshFood.lampEnergy.toFixed(settings.displayDecimals))} kWh`, `−${netPlantWater} L water`, `+${state.lampDays + 1 >= settings.experimentLampDays ? settings.experimentScience : 0} science`]
             : [`+0 g fresh food`, `−${freshFood.dailyFood} kg packed food`, `−${netPlantWater} L water`];
-          actionCard(choice.title, deltas, () => { const before = state; state = advanceFreshFood(state, choice.id); record(choice.id, 0, choice.id === 'lamps' ? freshFood.lampEnergy : 0, choice.title, `Energy ${before.energy} → ${state.energy} kWh; food ${before.food} → ${state.food} kg.`, state.science - before.science, state.energy, settings.foodStartingEnergy); render(); }, content);
+          actionCard(choice.title, deltas, () => {
+            const before = state;
+            state = advanceFreshFood(state, choice.id);
+            record(choice.id, 0, choice.id === 'lamps' ? freshFood.lampEnergy : 0, choice.title, `Energy ${before.energy} → ${state.energy} kWh; food ${before.food} → ${state.food} kg.`, state.science - before.science, state.energy, settings.foodStartingEnergy);
+            const video = choice.id === 'lamps' ? growLampsVideo : restVideo;
+            void playActionAnimations([{ src: video, label: choice.id === 'lamps' ? 'Astronaut switches on grow lamps and plants grow' : 'Astronauts resting' }]).then(render);
+          }, content);
         }
         content.append(factElement('food.allFoodFromEarth'), factElement('food.veggie'), factElement('food.leaf'), factElement('food.packedFoodPerDay'), factElement('food.plantPower'), factElement('food.gramsPerKwh'), factElement('food.plantWater'));
       };
@@ -1208,7 +1226,18 @@ export class SurvivalScene extends ChapterScene {
         };
         for (const action of actions) {
           if (action.id === 'split' && state.ice < iceToAir.icePerBatch) continue;
-          actionCard(action.title, iceChanges[action.id], () => { const before = state; state = advanceIceToAir(state, action.id); const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0; record(action.id, 0, expense, action.title, `Energy ${before.energy} → ${state.energy} kWh; air ${before.air} → ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy); render(); }, content);
+          actionCard(action.title, iceChanges[action.id], () => {
+            const before = state;
+            state = advanceIceToAir(state, action.id);
+            const expense = action.id === 'dig' ? settings.moonwalkCost : action.id === 'split' ? iceToAir.energyPerBatch : action.id === 'lab' ? settings.labScienceCost : 0;
+            record(action.id, 0, expense, action.title, `Energy ${before.energy} → ${state.energy} kWh; air ${before.air} → ${state.air} kg.`, state.science - before.science, state.energy, settings.iceStartingEnergy);
+            const clip = action.id === 'dig' ? { src: digIceVideo, label: 'Astronaut drills into lunar ground to collect ice' }
+              : action.id === 'split' ? { src: meltSplitIceVideo, label: 'Processing ice into water and oxygen' }
+                : action.id === 'lab' ? { src: scienceLabVideo, label: 'Science lab' }
+                  : action.id === 'rest' ? { src: restVideo, label: 'Astronauts resting' }
+                    : undefined;
+            void playActionAnimations(clip ? [clip] : []).then(render);
+          }, content);
         }
         content.append(factElement('moonPlaces.iceUses'), factElement('lifeSupport.splitWater'), factElement('lifeSupport.oxygenEnergyMinimum'), factElement('lifeSupport.oxygenEnergyModel'));
       };
