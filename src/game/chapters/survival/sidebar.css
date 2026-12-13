@@ -192,7 +192,7 @@
 
 .survival-crew-day-row {
   display: flex;
-  min-height: 140px;
+  min-height: 194px;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
@@ -235,29 +235,31 @@
 
 .survival-astronaut {
   position: relative;
-  flex: 0 0 100px;
-  width: 100px;
-  height: 132px;
+  flex: 0 0 144px;
+  width: 144px;
+  height: 190px;
+  border-radius: 48% 48% 42% 42%;
+  background: radial-gradient(ellipse at 50% 45%, #68b7d344, #68b7d300 72%);
 }
 
 .survival-astronaut-helmet {
   position: absolute;
-  top: 3px;
-  left: 21px;
+  top: 5px;
+  left: 30px;
   display: grid;
-  width: 58px;
-  height: 58px;
+  width: 78px;
+  height: 78px;
   place-items: center;
-  border: 4px solid #d5e0e7;
+  border: 5px solid #e6f4ff;
   border-radius: 50%;
-  background: linear-gradient(145deg, #9deafa, #397391 70%);
-  box-shadow: inset 0 0 10px #d5faff88;
+  background: linear-gradient(145deg, #c0f5ff, #397391 76%);
+  box-shadow: inset 0 0 16px #e8fdffbb, 0 0 16px #79ddff99;
 }
 
 .survival-astronaut-face {
   position: relative;
-  width: 30px;
-  height: 33px;
+  width: 40px;
+  height: 44px;
   border-radius: 48% 48% 46% 46%;
   background: #efc59c;
 }
@@ -265,50 +267,51 @@
 .survival-astronaut-eye-left,
 .survival-astronaut-eye-right {
   position: absolute;
-  top: 12px;
-  width: 5px;
-  height: 5px;
+  top: 16px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #172438;
 }
 
 .survival-astronaut-eye-left {
-  left: 7px;
+  left: 9px;
 }
 
 .survival-astronaut-eye-right {
-  right: 7px;
+  right: 9px;
 }
 
 .survival-astronaut-mouth {
   position: absolute;
-  bottom: 6px;
-  left: 11px;
-  width: 9px;
-  height: 4px;
-  border-bottom: 2px solid #7f3440;
+  bottom: 8px;
+  left: 14px;
+  width: 12px;
+  height: 5px;
+  border-bottom: 3px solid #7f3440;
   border-radius: 0 0 50% 50%;
 }
 
 .survival-astronaut-suit {
   position: absolute;
   bottom: 0;
-  left: 28px;
-  width: 44px;
-  height: 56px;
-  border: 2px solid #d5e0e7;
-  border-radius: 17px 17px 9px 9px;
+  left: 36px;
+  width: 68px;
+  height: 82px;
+  border: 3px solid #e6f4ff;
+  border-radius: 22px 22px 13px 13px;
   background: linear-gradient(90deg, #9aa9b5, #f0f3f5 48%, #8798a5);
+  box-shadow: 0 0 10px #aeeaff66;
 }
 
 .survival-astronaut-suit::after {
   position: absolute;
-  top: 15px;
-  left: 16px;
-  width: 12px;
-  height: 15px;
-  border: 2px solid #516b7b;
-  border-radius: 3px;
+  top: 23px;
+  left: 25px;
+  width: 16px;
+  height: 22px;
+  border: 3px solid #516b7b;
+  border-radius: 5px;
   background: #48c8e3;
   content: "";
 }
@@ -316,22 +319,22 @@
 .survival-astronaut-arm {
   position: absolute;
   z-index: 1;
-  top: 69px;
-  width: 16px;
-  height: 5px;
-  border-radius: 5px;
-  background: #d5e0e7;
+  top: 103px;
+  width: 22px;
+  height: 7px;
+  border-radius: 7px;
+  background: #e6f4ff;
   transform-origin: center right;
   transition: transform 180ms ease;
 }
 
 .survival-astronaut-arm.left {
-  left: 14px;
+  left: 18px;
   transform: rotate(24deg);
 }
 
 .survival-astronaut-arm.right {
-  right: 14px;
+  right: 18px;
   transform-origin: center left;
   transform: rotate(-24deg);
 }
@@ -339,21 +342,21 @@
 .survival-astronaut-hand {
   position: absolute;
   z-index: 2;
-  top: 72px;
-  width: 11px;
-  height: 11px;
-  border: 2px solid #d5e0e7;
+  top: 107px;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #e6f4ff;
   border-radius: 50%;
   background: #efc59c;
   transition: transform 180ms ease;
 }
 
 .survival-astronaut-hand.left {
-  left: 3px;
+  left: 2px;
 }
 
 .survival-astronaut-hand.right {
-  right: 3px;
+  right: 2px;
 }
 
 .survival-astronaut[data-mood=concerned] .survival-astronaut-mouth {
@@ -398,7 +401,7 @@
 }
 
 .survival-astronaut[data-mood=celebrating] .survival-astronaut-hand {
-  transform: translateY(-30px);
+  transform: translateY(-42px);
 }
 
 .survival-astronaut[data-mood=happy] .survival-astronaut-mouth,
@@ -443,7 +446,53 @@
   }
 
   .survival-astronaut {
-    transform: scale(.88);
-    transform-origin: center;
+    flex-basis: 120px;
+    width: 120px;
+    height: 166px;
+  }
+
+  .survival-astronaut-helmet {
+    left: 23px;
+    width: 68px;
+    height: 68px;
+  }
+
+  .survival-astronaut-face {
+    transform: scale(.9);
+  }
+
+  .survival-astronaut-suit {
+    left: 29px;
+    width: 58px;
+    height: 72px;
+  }
+
+  .survival-astronaut-suit::after {
+    top: 19px;
+    left: 20px;
+  }
+
+  .survival-astronaut-arm {
+    top: 89px;
+  }
+
+  .survival-astronaut-arm.left {
+    left: 13px;
+  }
+
+  .survival-astronaut-arm.right {
+    right: 13px;
+  }
+
+  .survival-astronaut-hand {
+    top: 93px;
+  }
+
+  .survival-astronaut-hand.left {
+    left: 0;
+  }
+
+  .survival-astronaut-hand.right {
+    right: 0;
   }
 }

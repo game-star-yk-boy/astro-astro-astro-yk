@@ -239,6 +239,11 @@ test('Survival challenges switch between stacked mobile and side-by-side laptop 
   await page.getByRole('button', { name: 'Near the south pole', exact: true }).click();
   await page.getByRole('button', { name: 'Choose Haworth', exact: true }).click();
   await page.getByRole('button', { name: 'Begin Into the dark' }).click();
+  const astronaut = () => page.getByRole('region', { name: 'Crew and day status' }).getByRole('img', { name: /astronaut/i });
+  let astronautBox = await astronaut().boundingBox();
+  expect(astronautBox).not.toBeNull();
+  expect(astronautBox!.width).toBeGreaterThanOrEqual(140);
+  expect(astronautBox!.height).toBeGreaterThanOrEqual(190);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
@@ -247,6 +252,10 @@ test('Survival challenges switch between stacked mobile and side-by-side laptop 
   await page.getByRole('button', { name: 'Near the south pole', exact: true }).click();
   await page.getByRole('button', { name: 'Choose Haworth', exact: true }).click();
   await page.getByRole('button', { name: 'Begin Into the dark' }).click();
+  astronautBox = await astronaut().boundingBox();
+  expect(astronautBox).not.toBeNull();
+  expect(astronautBox!.width).toBeGreaterThanOrEqual(115);
+  expect(astronautBox!.height).toBeGreaterThanOrEqual(165);
   const mobileLayout = page.locator('.survival-challenge-layout');
   const mobileSidebar = mobileLayout.locator(':scope > :first-child');
   const mobileMain = page.locator('.survival-challenge-main');
@@ -257,6 +266,10 @@ test('Survival challenges switch between stacked mobile and side-by-side laptop 
   await expect(mobileSidebar).toHaveCSS('position', 'static');
 
   await page.setViewportSize({ width: 1024, height: 768 });
+  astronautBox = await astronaut().boundingBox();
+  expect(astronautBox).not.toBeNull();
+  expect(astronautBox!.width).toBeGreaterThanOrEqual(140);
+  expect(astronautBox!.height).toBeGreaterThanOrEqual(190);
   await expect(mobileLayout).toBeVisible();
   await expect(mobileSidebar.locator('.survival-sidebar')).toBeVisible();
   await expect(mobileMain).toBeVisible();
