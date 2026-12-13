@@ -40,6 +40,10 @@ import { SurvivalNavigation } from './survival/navigation';
 import { survivalVignettes } from './survival/vignettes';
 import { SURVIVAL_LANDING_AUDIO_DURATION_MS, SurvivalSoundEffects, type SurvivalSoundCue } from './survival/sounds';
 import { stormArchiveHighlight } from './survival/stormBriefing';
+import makeOxygenVideo from '../../../assets/chapters/survival/animations/make-oxygen.mp4?url';
+import scienceLabVideo from '../../../assets/chapters/survival/animations/science-lab.mp4?url';
+import moonwalkVideo from '../../../assets/chapters/survival/animations/moonwalk-science.mp4?url';
+import restVideo from '../../../assets/chapters/survival/animations/rest.mp4?url';
 
 type SurvivalScreen = 'sites' | 'regions' | 'landing' | 'challenges' | 'storm' | 'challenge' | 'debrief';
 type SurvivalCheckpoint = Readonly<{
@@ -231,6 +235,28 @@ export class SurvivalScene extends ChapterScene {
       title.setAttribute('aria-live', 'polite');
       title.textContent = 'MISSION FAILED';
       host.append(title);
+    };
+    const playIntoTheDarkAnimations = async (clips: readonly { src: string; label: string }[]) => {
+      for (const clip of clips) {
+        await new Promise<void>(resolve => {
+          const overlay = document.createElement('section');
+          overlay.className = 'survival-action-video-overlay';
+          overlay.setAttribute('role', 'dialog');
+          overlay.setAttribute('aria-modal', 'true');
+          overlay.setAttribute('aria-label', clip.label);
+          const video = document.createElement('video');
+          video.src = clip.src; video.autoplay = true; video.controls = false; video.playsInline = true; video.muted = true;
+          video.setAttribute('aria-label', clip.label);
+          const skip = document.createElement('button'); skip.type = 'button'; skip.textContent = 'Skip animation';
+          let done = false;
+          const finish = () => { if (done) return; done = true; video.pause(); video.removeAttribute('src'); overlay.remove(); resolve(); };
+          video.addEventListener('ended', finish, { once: true });
+          video.addEventListener('error', finish, { once: true });
+          skip.addEventListener('click', finish);
+          overlay.append(video, skip); panel.append(overlay); skip.focus();
+          void video.play().catch(finish);
+        });
+      }
     };
     const appendSourceLinks = (container: HTMLElement, keys: readonly string[]) => {
       container.append('Sources: ');
@@ -747,7 +773,12 @@ export class SurvivalScene extends ChapterScene {
               challengeState = advanceIntoTheDark(challengeState, { oxygenKg: Number(oxygen.value), action: action.id });
               record(action.id, Number(oxygen.value), action.energy + Number(oxygen.value) * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, `${action.title}, ${oxygen.value} kg oxygen`, `Energy ${before.energy} → ${challengeState.energy} kWh; air ${before.air} → ${challengeState.air} kg.`, action.science, challengeState.energy, settings.startingEnergy);
               chapterLog = [...previousLog, ...challengeState.log];
-              render(true);
+              const clips = [
+                ...(Number(oxygen.value) > 0 ? [{ src: makeOxygenVideo, label: 'Making oxygen' }] : []),
+                { src: action.id === 'lab' ? scienceLabVideo : action.id === 'moonwalk' ? moonwalkVideo : action.id === 'rest' ? restVideo : makeOxygenVideo,
+                  label: action.id === 'lab' ? 'Science lab' : action.id === 'moonwalk' ? 'Moonwalk collecting rocks' : action.id === 'rest' ? 'Astronauts resting' : 'Making oxygen' },
+              ];
+              void playIntoTheDarkAnimations(clips).then(() => render(true));
             }, content);
             choice.dataset.action = action.id;
           }
