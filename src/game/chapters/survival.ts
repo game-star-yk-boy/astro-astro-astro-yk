@@ -950,7 +950,22 @@ export class SurvivalScene extends ChapterScene {
                 build: ['+1 shelter', '−1.6 kg oxygen', '−science opportunity today'],
                 shelter: ['+storm protection', '−1.6 kg oxygen', '−science opportunity today'],
               };
-              actionCard(action.title, changes[action.id], () => { const before = state; const oxygen = Number(select.value); state = advanceStormAlert(state, oxygen, action.id); const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0; record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} → ${state.base.energy} kWh; air ${before.base.air} → ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy); renderDay(); }, content);
+              actionCard(action.title, changes[action.id], () => {
+                const before = state;
+                const oxygen = Number(select.value);
+                state = advanceStormAlert(state, oxygen, action.id);
+                const expense = action.id === 'lab' ? settings.labScienceCost : action.id === 'moonwalk' ? settings.moonwalkCost : 0;
+                record(action.id, oxygen, expense + oxygen * chapter5Facts['lifeSupport.oxygenEnergyModel'].value, action.title, `Energy ${before.base.energy} → ${state.base.energy} kWh; air ${before.base.air} → ${state.base.air} kg.`, state.science - before.science, state.base.energy, settings.startingEnergy);
+                const actionVideo = action.id === 'lab' ? scienceLabVideo
+                  : action.id === 'moonwalk' ? moonwalkVideo
+                    : action.id === 'rest' || action.id === 'shelter' ? restVideo
+                      : undefined;
+                const clips = [
+                  ...(oxygen > 0 ? [{ src: makeOxygenVideo, label: 'Making oxygen' }] : []),
+                  ...(actionVideo ? [{ src: actionVideo, label: action.id === 'lab' ? 'Science lab' : action.id === 'moonwalk' ? 'Moonwalk collecting rocks' : 'Astronauts resting' }] : []),
+                ];
+                void playIntoTheDarkAnimations(clips).then(renderDay);
+              }, content);
             }
             for (const id of stormAlertFactIds(state.plan.sun)) content.append(factElement(id));
           };
